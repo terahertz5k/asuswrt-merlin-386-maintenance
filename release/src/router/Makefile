@@ -6816,7 +6816,7 @@ curl/Makefile: curl/configure | $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),
 		--disable-tftp  \
 		--disable-gopher \
 		--disable-manual --disable-libcurl-option $(if $(RTCONFIG_IPV6),--enable-ipv6,--disable-ipv6) \
-		--disable-threaded-resolver --disable-ntlm-wb \
+		--disable-threaded-resolver --without-libpsl \
 		--disable-doh --disable-netrc --disable-dnsshuffle \
 		$(if $(RTCONFIG_TR069),--with-libssh2=$(STAGEDIR)/usr,--without-zlib) \
 		$(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),--with-openssl=$(STAGEDIR)/usr --with-ca-fallback,--without-ssl) \
@@ -6838,7 +6838,8 @@ curl: $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),openssl,) $(if $(RTCONFIG_
 	@$(SEP)
 # temporary curl-7.21.7 path compatibility
 	[ "$(notdir $(realpath $curl-7.21.7))" = "$@" ] || (rm -f curl-7.21.7 && ln -s $@ curl-7.21.7)
-	$(MAKE) $(PARALLEL_BUILD) -C $@ && $(MAKE) $@-stage && sed 's|/usr/lib|$(STAGEDIR)/usr/lib|g' -i $(STAGEDIR)/usr/lib/libcurl.la
+	$(MAKE) $(PARALLEL_BUILD) -C $@ && $(MAKE) $@-stage && \
+		sed -i "s|^libdir='/usr/lib'|libdir='$(STAGEDIR)/usr/lib'|" $(STAGEDIR)/usr/lib/libcurl.la
 
 curl-install:
 	@$(SEP)
