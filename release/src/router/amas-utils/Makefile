@@ -39,7 +39,7 @@ SRC2_MAKE	= $(CC) -fPIC $(CFLAGS) -c $(SRC2).c -o $(SRC2).o
 LINK		= $(CC) -shared -o $(OUTPUT_FILE).so $(SRC2).o $(SRC1).o $(LDFLAGS) $(LIBS)
 
 SRC3		= amas-utils-cli
-SRC3_MAKE	= $(CC) $(CFLAGS) $(SRC3).c -o $(SRC3) $(LDFLAGS) -L. -lamas-utils $(LIBS)
+SRC3_MAKE	= $(CC) $(CFLAGS) $(SRC3).c -o $(SRC3) $(LDFLAGS) -L. -lamas-utils $(OPENSSL_LINK_FLAGS) $(LIBS)
 
 ifeq ($(wildcard $(SRCBASE)/router/amas-utils/*.c),)
 all:

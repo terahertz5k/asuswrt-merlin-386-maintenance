@@ -692,9 +692,9 @@ obj-y += nvram$(BCMEX)$(EX7)
 ifeq ($(BUILD_NAME),RT-AC86U)
 OPENSSL := openssl-3.5.10
 # Linker search path for the SONAMEs needed by prebuilt ASUS libraries.
-OPENSSL_LINK_DIR := -Wl,-rpath-link,$(STAGEDIR)/usr/lib
-EXTRA_LDFLAGS += $(OPENSSL_LINK_DIR)
-EXTRALDFLAGS += $(OPENSSL_LINK_DIR)
+export OPENSSL_LINK_FLAGS := -Wl,-rpath-link,$(STAGEDIR)/usr/lib
+EXTRA_LDFLAGS += $(OPENSSL_LINK_FLAGS)
+EXTRALDFLAGS += $(OPENSSL_LINK_FLAGS)
 else ifeq ($(RTCONFIG_OPENSSL11),y)
 OPENSSL := openssl-1.1
 else ifeq ($(RTCONFIG_OPENSSL10),y)

@@ -29,7 +29,7 @@ CFLAGS += -I$(TOP)/json-c
 LDFLAGS += -L$(TOP)/json-c/.libs -ljson-c
 
 CFLAGS += -I$(TOP)/libasc
-LDFLAGS += -L$(TOP)/libasc -lasc
+LDFLAGS += -L$(TOP)/libasc -lasc $(OPENSSL_LINK_FLAGS)
 
 ifeq ($(RTCONFIG_QTN),y)
 CFLAGS += -I$(TOP)/libqcsapi_client -I$(TOP)/httpd -I./sysdeps/qtn

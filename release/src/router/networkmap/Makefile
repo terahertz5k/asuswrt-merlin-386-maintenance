@@ -150,7 +150,7 @@ else
 LLDPD_DIR = $(TOP)/lldpd-0.9.8
 endif
 CFLAGS += -I$(TOP)/amas-utils -I$(TOP)/shared/sysdeps/amas -pthread
-LDFLAGS += -L$(TOP)/amas-utils -lamas-utils -lpthread
+LDFLAGS += -L$(TOP)/amas-utils -lamas-utils -lpthread $(OPENSSL_LINK_FLAGS)
 LDFLAGS += -L$(LLDPD_DIR)/src/lib/.libs -llldpctl -L$(STAGEDIR)/usr/lib/ -ljansson
 endif
 

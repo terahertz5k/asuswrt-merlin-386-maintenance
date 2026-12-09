@@ -39,7 +39,7 @@ LDFLAGS += -L$(TOP_PLATFORM)/ethctl_lib -lethctl
 endif
 LDFLAGS += -L$(TOP)/curl/lib/.libs -lcurl -L$(TOP)/
 LDFLAGS += -L$(TOP)/openssl -lcrypto -lssl
-LDFLAGS += -L$(TOP)/libasc -lasc
+LDFLAGS += -L$(TOP)/libasc -lasc $(OPENSSL_LINK_FLAGS)
 LDFLAGS += -L$(TOP)/json-c/.libs -ljson-c
 ifeq ($(RTCONFIG_TR069),y)
 LDFLAGS += -L$(TOP)/libssh2-1.10.0/src/.libs -lssh2
