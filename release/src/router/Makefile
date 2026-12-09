@@ -6258,11 +6258,12 @@ openssl-3.5.10-install:
 	install -D "$(OPENVPN_OPENSSL_DIR)/libcrypto.so.3" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libcrypto.so.3
 	install -D "$$($(CC) -print-file-name=libatomic.so.1)" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libatomic.so.1
 	install -D "$(OPENVPN_OPENSSL_DIR)/providers/legacy.so" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/ossl-modules/legacy.so
-	install -D -m 0500 "$(OPENVPN_OPENSSL_DIR)/apps/openssl" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
+	install -D "$(OPENVPN_OPENSSL_DIR)/apps/openssl" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
 	cd $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib && ln -sfn libcrypto.so.3 libcrypto.so && ln -sfn libssl.so.3 libssl.so
 	$(STRIP) $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libcrypto.so.3 $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libssl.so.3 \
 		$(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libatomic.so.1 $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/ossl-modules/legacy.so \
 		$(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
+	chmod 0500 $(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
 
 openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) openvpn/Makefile
 	$(MAKE) -C $@ $(PARALLEL_BUILD)
@@ -6687,7 +6688,8 @@ strongswan: openssl strongswan/Makefile
 
 strongswan-install: strongswan
 	@$(SEP)
-	$(MAKE) -C strongswan install-strip DESTDIR=$(INSTALLDIR)/strongswan/ ; chmod 755 $(INSTALLDIR)/strongswan/usr/lib
+	$(MAKE) -C strongswan install-strip DESTDIR=$(INSTALLDIR)/strongswan/
+	chmod 755 $(INSTALLDIR)/strongswan/usr/lib
 	rm -rf $(INSTALLDIR)/strongswan/usr/etc
 	rm -rf $(INSTALLDIR)/strongswan/usr/lib/ipsec/*.a
 	rm -rf $(INSTALLDIR)/strongswan/usr/lib/ipsec/*.la
