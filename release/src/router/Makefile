@@ -6264,11 +6264,12 @@ openvpn-clean:
 	@rm -f openvpn/Makefile
 
 openvpn-install:
-	if [ -f openvpn/Makefile ] ; then \
+	set -e; if [ -f openvpn/Makefile ] ; then \
 		install -D "$(OPENVPN_OPENSSL_DIR)/libssl.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libssl.so.3 ; \
 		install -D "$(OPENVPN_OPENSSL_DIR)/libcrypto.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libcrypto.so.3 ; \
 		install -D "$(OPENVPN_OPENSSL_DIR)/providers/legacy.so" $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
-		$(STRIP) $(INSTALLDIR)/openvpn/usr/lib/openvpn/*.so.3 $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
+		install -D "$$($(CC) -print-file-name=libatomic.so.1)" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libatomic.so.1 ; \
+		$(STRIP) $(INSTALLDIR)/openvpn/usr/lib/openvpn/*.so.* $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
 		install -D openvpn/src/openvpn/.libs/openvpn $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		$(STRIP) -s $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		chmod 0500 $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
