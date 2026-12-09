@@ -6655,10 +6655,11 @@ usbclient-clean:
 	rm -rf usbclient/stamp-h1
 
 ##strongswan/IPSEC
-strongswan/configure:
-	cd strongswan && autoreconf -i
+strongswan/.merlin-autoreconf: strongswan/configure.ac strongswan/Makefile.am
+	cd strongswan && autoreconf -fi
+	touch $@
 
-strongswan/Makefile: strongswan/configure | openssl
+strongswan/Makefile: strongswan/.merlin-autoreconf | openssl
 	cd strongswan && \
 	$(CONFIGURE) \
 	--prefix=/usr/ --bindir=/usr/sbin --sysconfdir=/etc/ --localstatedir=/var/ --libexecdir=/usr/lib \
@@ -6697,7 +6698,7 @@ strongswan-install: strongswan
 
 strongswan-clean:
 	[ ! -f strongswan/Makefile ] || $(MAKE) -C strongswan distclean
-	@rm -f strongswan/Makefile
+	@rm -f strongswan/Makefile strongswan/.merlin-autoreconf
 
 sw-hw-auth:
 	cd sw-hw-auth && \
@@ -6811,10 +6812,11 @@ libssh2-clean:
 	cd libssh2-1.10.0 && make distclean
 
 #libcurl
-curl/configure:
+curl/.merlin-autoreconf: curl/configure.ac curl/Makefile.am
 	@cd curl && autoreconf -fi
+	touch $@
 
-curl/Makefile: curl/configure | $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),openssl,)
+curl/Makefile: curl/.merlin-autoreconf | $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),openssl,)
 	@cd curl && $(CONFIGURE) CC=$(CC) \
 		--prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib \
 		--enable-silent-rules \
@@ -6864,7 +6866,7 @@ curl-install:
 
 curl-clean:
 	[ ! -f curl/Makefile ] || $(MAKE) -C curl distclean
-	@rm -f curl/Makefile
+	@rm -f curl/Makefile curl/.merlin-autoreconf
 # temporary curl-7.21.7 path compatibility
 	rm -f curl-7.21.7
 
