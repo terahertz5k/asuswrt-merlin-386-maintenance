@@ -356,6 +356,7 @@ function update_visibility(){
 	showhide("client_enforce", (rgw != 0));
 
 	showhide("ncp_ciphers", (auth == "tls"));
+	showhide("vpn_pq_policy", auth == "tls");
 	showhide("client_cipher", (auth == "secret"));
 }
 
@@ -1169,6 +1170,16 @@ function refreshVPNIP() {
 						<th>Keys and Certificates</th>
 						<td>
 							<input type="button" onclick="edit_Keys();" value="Edit..."></td>
+						</td>
+					</tr>
+					<tr id="vpn_pq_policy">
+						<th>TLS key exchange</th>
+						<td>
+							<select name="vpn_client_pq_required" class="input_option">
+								<option value="0" <% nvram_match("vpn_client_pq_required","0","selected"); %>>Automatic</option>
+								<option value="1" <% nvram_match("vpn_client_pq_required","1","selected"); %>>Require hybrid key exchange</option>
+							</select>
+							<div class="hint-color">Required mode needs TLS 1.3 and X25519MLKEM768 on both peers.</div>
 						</td>
 					</tr>
 					<tr id="ncp_ciphers">

@@ -6211,13 +6211,29 @@ easy-rsa-install:
 	mkdir -p $(TARGETDIR)/rom/$(EX_ROM)/easy-rsa
 	install easy-rsa/2.0/* $(TARGETDIR)/rom/$(EX_ROM)/easy-rsa
 
-openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) openssl lzo$(LZO_VER) libcap-ng openpam zlib openvpn/Makefile
+OPENVPN_OPENSSL_VERSION := 3.5.10
+OPENVPN_OPENSSL_DIR := $(TOP)/openssl-$(OPENVPN_OPENSSL_VERSION)
+OPENVPN_OPENSSL_ARCHIVE := $(OPENVPN_OPENSSL_DIR).tar.gz
+OPENVPN_OPENSSL_SHA256 := 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+
+$(OPENVPN_OPENSSL_DIR)/Makefile: $(OPENVPN_OPENSSL_ARCHIVE)
+	printf '%s  %s\n' $(OPENVPN_OPENSSL_SHA256) "$(OPENVPN_OPENSSL_ARCHIVE)" | sha256sum -c -
+	tar -xzf "$(OPENVPN_OPENSSL_ARCHIVE)" -C "$(TOP)"
+	cd "$(OPENVPN_OPENSSL_DIR)" && \
+		CC="$(CC)" AR="$(AR)" RANLIB="$(RANLIB)" \
+		perl ./Configure linux-armv4 shared no-apps no-docs no-tests no-quic \
+			--prefix=/usr --libdir=lib/openvpn --openssldir=/etc/ssl -Os
+
+$(OPENVPN_OPENSSL_DIR)/libssl.so.3: $(OPENVPN_OPENSSL_DIR)/Makefile
+	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" $(PARALLEL_BUILD) build_sw
+
+openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) lzo$(LZO_VER) libcap-ng openpam zlib openvpn/Makefile
 	$(MAKE) -C $@ $(PARALLEL_BUILD)
 
-openvpn/Makefile:
+openvpn/Makefile: $(OPENVPN_OPENSSL_DIR)/libssl.so.3
 	( cd openvpn ; ./autogen.sh ; \
-		OPENSSL_CFLAGS="-I$(TOP)/openssl/include" \
-		OPENSSL_LIBS="-L$(TOP)/openssl/ -lcrypto -lssl" \
+		OPENSSL_CFLAGS="-I$(OPENVPN_OPENSSL_DIR)/include" \
+		OPENSSL_LIBS="-L$(OPENVPN_OPENSSL_DIR) -lssl -lcrypto" \
 		LIBPAM_CFLAGS="-I$(TOP)/openpam/include" \
 		LIBPAM_LIBS="-L$(TOP)/openpam/lib/libpam/.libs -lpam" \
 		LZO_CFLAGS="-I$(TOP)/lzo$(LZO_VER)/include" \
@@ -6229,7 +6245,7 @@ openvpn/Makefile:
 		CFLAGS="-O3 -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections -std=gnu99 \
 			-DASUSWRT -I$(TOP)/libcap-ng/src" \
 		LDFLAGS="$(EXTRALDFLAGS) -ffunction-sections -fdata-sections \
-			-Wl,--gc-sections \
+			-Wl,--gc-sections,--disable-new-dtags,-rpath,/usr/lib/openvpn \
 			-lpthread -ldl \
 			-L$(TOP)/zlib -lz" \
 		IPROUTE="/usr/sbin/ip" \
@@ -6247,6 +6263,10 @@ openvpn-clean:
 
 openvpn-install:
 	if [ -f openvpn/Makefile ] ; then \
+		install -D "$(OPENVPN_OPENSSL_DIR)/libssl.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libssl.so.3 ; \
+		install -D "$(OPENVPN_OPENSSL_DIR)/libcrypto.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libcrypto.so.3 ; \
+		install -D "$(OPENVPN_OPENSSL_DIR)/providers/legacy.so" $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
+		$(STRIP) $(INSTALLDIR)/openvpn/usr/lib/openvpn/*.so.3 $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
 		install -D openvpn/src/openvpn/.libs/openvpn $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		$(STRIP) -s $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		chmod 0500 $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \

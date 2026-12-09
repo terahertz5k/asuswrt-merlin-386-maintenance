@@ -112,7 +112,7 @@ int check_ovpn_client_enabled(int unit) {
 
 
 int ovpn_run_instance(ovpn_type_t type, int unit){
-	char buffer[64], buffer2[64], cpulist[8];
+	char buffer[64], buffer2[64], cpulist[8], pq_key[32];
 	char *instanceType;
 	int cpuCores;
 
@@ -131,6 +131,11 @@ int ovpn_run_instance(ovpn_type_t type, int unit){
 	cpuCores = sysconf(_SC_NPROCESSORS_CONF) - 1;
 	if (cpuCores < 0) cpuCores = 0;
 	snprintf(cpulist, sizeof(cpulist), "%d", (unit & cpuCores));
+
+	snprintf(pq_key, sizeof(pq_key), "vpn_%s%d_pq_required", instanceType, unit);
+	if (nvram_match(pq_key, "1"))
+		return cpu_eval(NULL, cpulist, buffer, "--cd", buffer2, "--config", "config.ovpn",
+			"--tls-version-min", "1.3", "--tls-groups", "X25519MLKEM768") ? -1 : 0;
 
 	if (cpu_eval(NULL, cpulist, buffer, "--cd", buffer2, "--config", "config.ovpn")) {
 		return -1;

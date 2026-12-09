@@ -1003,6 +1003,7 @@ function update_visibility(){
 	showhide("server_tls_crypto_tr", ((auth == "tls") || (auth == "secret")));		//add by Viz
 	showhide("server_igncrt", (userpass == 1) && (auth == "tls"));
 	showhide("ncp_ciphers", (auth == "tls"));
+	showhide("vpn_pq_policy", auth == "tls");
 	showhide("server_cipher", (auth == "secret"));
 	showhide("server_userpass", (auth == "tls"));
 	update_visibility_ipv6();
@@ -1898,6 +1899,16 @@ function handle_ipv6_submit_settings(){
 												<td>
 													<input type="radio" name="vpn_server_pdns" class="input" value="1" <% nvram_match_x("", "vpn_server_pdns", "1", "checked"); %>><#checkbox_Yes#>
 													<input type="radio" name="vpn_server_pdns" class="input" value="0" <% nvram_match_x("", "vpn_server_pdns", "0", "checked"); %>><#checkbox_No#>
+												</td>
+											</tr>
+											<tr id="vpn_pq_policy">
+												<th>TLS key exchange</th>
+												<td>
+													<select name="vpn_server_pq_required" class="input_option">
+														<option value="0" <% nvram_match("vpn_server_pq_required","0","selected"); %>>Automatic</option>
+														<option value="1" <% nvram_match("vpn_server_pq_required","1","selected"); %>>Require hybrid key exchange</option>
+													</select>
+													<div class="hint-color">Required mode needs TLS 1.3 and X25519MLKEM768 on both peers.</div>
 												</td>
 											</tr>
 											<tr id="ncp_ciphers">
