@@ -6649,7 +6649,7 @@ usbclient-clean:
 strongswan/configure:
 	cd strongswan && autoreconf -i
 
-strongswan/Makefile: strongswan/configure
+strongswan/Makefile: strongswan/configure | openssl
 	cd strongswan && \
 	$(CONFIGURE) \
 	--prefix=/usr/ --bindir=/usr/sbin --sysconfdir=/etc/ --localstatedir=/var/ --libexecdir=/usr/lib \
@@ -6805,7 +6805,7 @@ libssh2-clean:
 curl/configure:
 	@cd curl && autoreconf -fi
 
-curl/Makefile: curl/configure
+curl/Makefile: curl/configure | $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),openssl,)
 	@cd curl && $(CONFIGURE) CC=$(CC) \
 		--prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib \
 		--enable-silent-rules \
