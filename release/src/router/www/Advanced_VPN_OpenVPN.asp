@@ -978,6 +978,7 @@ function change_vpn_unit(val){
 
 function update_visibility(){
 	var auth = document.form.vpn_server_crypt.value;
+	showhide("server_static_key_migration", auth == "secret");
 	var iface = document.form.vpn_server_if.value;
 	var hmac = document.form.vpn_server_hmac.value;
 	userpass = getRadioValue(document.form.vpn_server_userpass_auth);
@@ -1460,7 +1461,7 @@ function handle_ipv6_submit_settings(){
 						<td valign="top">
 							<table width="100%" id="page1_tls" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
 								<tr>
-									<th><#vpn_openvpn_KC_StaticK#></th>
+									<th>TLS control-channel key</th>
 									<td>
 										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_static" spellcheck="false" name="edit_vpn_crt_server_static" cols="65" maxlength="7999"></textarea>
 									</td>
@@ -1790,6 +1791,7 @@ function handle_ipv6_submit_settings(){
 													<span id="crypt_span" style="color:#FFFFFF;">
 														<input type="radio" name="vpn_server_crypt" onclick="update_visibility();" class="input" value="tls" <% nvram_match_x("", "vpn_server_crypt", "tls", "checked"); %>>TLS
 													<input type="radio" name="vpn_server_crypt" class="input" value="secret" disabled <% nvram_match_x("", "vpn_server_crypt", "secret", "checked"); %>>Static Key (retired)
+													<div id="server_static_key_migration" class="hint-color" style="display:none;">Select TLS and export new client profiles to replace this static-key tunnel.</div>
 													</span>
 													<span id="Fixed_tls_crypto" style="color:#FFFFFF;display:none;">TLS</span>
 												</td>
@@ -1816,14 +1818,14 @@ function handle_ipv6_submit_settings(){
 												</td>
 											</tr>
 											<tr id="server_authhmac">
-												<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,10);">TLS control channel security<br><i>(tls-auth / tls-crypt)</i></a></th>
+												<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,10);">TLS control-channel protection</a></th>
 												<td>
 													<select name="vpn_server_hmac" onclick="update_visibility();" class="input_option">
 														<option value="-1" <% nvram_match("vpn_server_hmac","-1","selected"); %> ><#WLANConfig11b_WirelessCtrl_buttonname#></option>
-														<option value="2" <% nvram_match("vpn_server_hmac","2","selected"); %> >Bi-directional Auth</option>
-														<option value="0" <% nvram_match("vpn_server_hmac","0","selected"); %> >Incoming Auth (0)</option>
-														<option value="1" <% nvram_match("vpn_server_hmac","1","selected"); %> >Outgoing Auth (1)</option>
-														<option value="3" <% nvram_match("vpn_server_hmac","3","selected"); %> >Encrypt channel</option>
+														<option value="2" <% nvram_match("vpn_server_hmac","2","selected"); %> >tls-auth (bidirectional)</option>
+														<option value="0" <% nvram_match("vpn_server_hmac","0","selected"); %> >tls-auth (direction 0)</option>
+														<option value="1" <% nvram_match("vpn_server_hmac","1","selected"); %> >tls-auth (direction 1)</option>
+														<option value="3" <% nvram_match("vpn_server_hmac","3","selected"); %> >tls-crypt</option>
 													</select>
 												</td>
 											</tr>
@@ -1912,7 +1914,7 @@ function handle_ipv6_submit_settings(){
 												</td>
 											</tr>
 											<tr>
-												<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,18);"><#vpn_openvpn_Compression#></a></th>
+												<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,18);">Compression compatibility</a></th>
 												<td>
 													<select name="vpn_server_comp" class="input_option" onclick="update_visibility();">
 														<option value="-1" <% nvram_match("vpn_server_comp","-1","selected"); %> ><#WLANConfig11b_WirelessCtrl_buttonname#></option>
@@ -1922,6 +1924,7 @@ function handle_ipv6_submit_settings(){
 														<option value="lz4" <% nvram_match("vpn_server_comp","lz4","selected"); %> >LZ4</option>
 														<option value="lz4-v2" <% nvram_match("vpn_server_comp","lz4-v2","selected"); %> >LZ4-V2</option>
 													</select>
+													<div class="hint-color">OpenVPN 2.7 sends uncompressed traffic. Incoming decompression is available for legacy peers.</div>
 												</td>
 											</tr>
 											<tr>

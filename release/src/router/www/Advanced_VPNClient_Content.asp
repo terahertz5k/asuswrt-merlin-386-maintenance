@@ -1295,7 +1295,7 @@ function ovpnFileChecker(){
 					
 				vpn_upload_state_tmp = parseInt(vpn_upload_state) - 8;
 				if(vpn_upload_state_tmp > -1){
-					document.getElementById("importOvpnFile").innerHTML += ", Lack of Static Key(Optional)";
+					document.getElementById("importOvpnFile").innerHTML += ", missing TLS control-channel key";
 					document.getElementById("manualStatic").style.color = "#FC0";
 					vpn_upload_state = vpn_upload_state_tmp;
 				}				
@@ -3254,7 +3254,7 @@ function changePFS() {
 													</td>
 												</tr>
 												<tr>
-													<th id="manualStatic">Static Key (Optional)</th>
+													<th id="manualStatic">TLS control-channel key (optional)</th>
 													<td>
 														<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_client_static" name="edit_vpn_crt_client_static" cols="65" maxlength="3999"></textarea>
 													</td>

@@ -315,6 +315,7 @@ function setTLSTable(unit) {
 
 function update_visibility(){
 	auth = document.form.vpn_client_crypt.value;
+	showhide("client_static_key_migration", auth == "secret");
 	iface = document.form.vpn_client_if_x.value;
 	bridge = getRadioValue(document.form.vpn_client_bridge);
 	nat = getRadioValue(document.form.vpn_client_nat);
@@ -634,7 +635,7 @@ function upload_build_report(ret){
 	if (ret & 4)
 		missing += "Key, ";
 	if (ret & 8)
-		missing += "Static Key, ";
+		missing += "TLS control-channel key, ";
 	if (ret & 16)
 		missing += "CRL, ";
 	if (ret & 32)
@@ -815,7 +816,7 @@ function refreshVPNIP() {
 								<td valign="top">
 									<table width="100%" id="page1_tls" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
 										<tr>
-											<th>Static Key</th>
+											<th>TLS control-channel key</th>
 											<td>
 												<textarea rows="8" class="textarea_ssh_table" spellcheck="false" id="edit_vpn_crt_client_static" name="edit_vpn_crt_client_static" cols="65" maxlength="7999"></textarea>
 											</td>
@@ -1121,8 +1122,9 @@ function refreshVPNIP() {
 					<tr>
 						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,7);"><#vpn_openvpn_Auth#></a></th>
 						<td>
-							<input type="radio" name="vpn_client_crypt" class="input" value="tls" <% nvram_match_x("", "vpn_client_crypt", "tls", "checked"); %>>TLS
+							<input type="radio" name="vpn_client_crypt" class="input" value="tls" onclick="update_visibility();" <% nvram_match_x("", "vpn_client_crypt", "tls", "checked"); %>>TLS
 							<input type="radio" name="vpn_client_crypt" class="input" value="secret" disabled <% nvram_match_x("", "vpn_client_crypt", "secret", "checked"); %>>Static Key (retired)
+							<div id="client_static_key_migration" class="hint-color" style="display:none;">Import or configure a TLS profile to replace this static-key tunnel.</div>
 						</td>
 					</tr>
 					<tr id="client_userauth">
@@ -1184,15 +1186,15 @@ function refreshVPNIP() {
 						</td>
 					</tr>
 					<tr id="client_hmac">
-						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,10);">TLS control channel security<br><i>(tls-auth / tls-crypt)</i></a></th>
+						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,10);">TLS control-channel protection</a></th>
 						<td>
 							<select name="vpn_client_hmac" class="input_option">
 								<option value="-1" <% nvram_match("vpn_client_hmac","-1","selected"); %> >Disabled</option>
-								<option value="2" <% nvram_match("vpn_client_hmac","2","selected"); %> >Bi-directional Auth</option>
-								<option value="0" <% nvram_match("vpn_client_hmac","0","selected"); %> >Incoming Auth (0)</option>
-								<option value="1" <% nvram_match("vpn_client_hmac","1","selected"); %> >Outgoing Auth (1)</option>
-								<option value="3" <% nvram_match("vpn_client_hmac","3","selected"); %> >Encrypt Channel</option>
-								<option value="4" <% nvram_match("vpn_client_hmac","4","selected"); %> >Encrypt Channel V2</option>
+								<option value="2" <% nvram_match("vpn_client_hmac","2","selected"); %> >tls-auth (bidirectional)</option>
+								<option value="0" <% nvram_match("vpn_client_hmac","0","selected"); %> >tls-auth (direction 0)</option>
+								<option value="1" <% nvram_match("vpn_client_hmac","1","selected"); %> >tls-auth (direction 1)</option>
+								<option value="3" <% nvram_match("vpn_client_hmac","3","selected"); %> >tls-crypt</option>
+								<option value="4" <% nvram_match("vpn_client_hmac","4","selected"); %> >tls-crypt-v2</option>
 							</select>
 						</td>
 					</tr>
@@ -1220,7 +1222,7 @@ function refreshVPNIP() {
 						</td>
 					</tr>
 					<tr>
-						<th><#vpn_openvpn_Compression#></th>
+						<th>Compression compatibility</th>
 						<td>
 							<select name="vpn_client_comp" class="input_option">
 								<option value="-1" <% nvram_match("vpn_client_comp","-1","selected"); %> >Disabled</option>
@@ -1232,6 +1234,7 @@ function refreshVPNIP() {
 								<option value="stub" <% nvram_match("vpn_client_comp","stub","selected"); %> >Stub</option>
 								<option value="stub-v2" <% nvram_match("vpn_client_comp","stub-v2","selected"); %> >Stub-V2</option>
 							</select>
+							<div class="hint-color">OpenVPN 2.7 sends uncompressed traffic. Incoming decompression is available for legacy peers.</div>
 						</td>
 					</tr>
 					<tr id="client_reneg">
