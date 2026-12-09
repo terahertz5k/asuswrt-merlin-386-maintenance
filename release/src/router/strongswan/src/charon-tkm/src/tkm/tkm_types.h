@@ -49,9 +49,9 @@ struct esa_info_t {
 	isa_id_type isa_id;
 
 	/**
-	 * Responder SPI of child SA.
+	 * Local SPI of child SA.
 	 */
-	esp_spi_type spi_r;
+	esp_spi_type spi_l;
 
 	/**
 	 * Initiator nonce.
@@ -70,9 +70,14 @@ struct esa_info_t {
 	bool is_encr_r;
 
 	/**
-	 * Diffie-Hellman context id.
+	 * ESP algorithm proposal id.
 	 */
-	dh_id_type dh_id;
+	ea_id_type ea_id;
+
+	/**
+	 * Key Exchange context ids.
+	 */
+	ke_ids_type ke_ids;
 
 };
 
@@ -120,10 +125,9 @@ struct sign_info_t {
 	isa_id_type isa_id;
 
 	/**
-	 * Init message.
+	 * Actual init message data.
 	 */
-	chunk_t init_message;
-
+	u_char init_message_data[];
 };
 
 #endif /** TKM_TYPES_H_ @}*/

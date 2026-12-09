@@ -1,22 +1,15 @@
+<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
 HTTP
 connect to non-listen
-FAILURE
 </keywords>
 </info>
-# Server-side
 <reply>
-<data>
-</data>
 </reply>
 
-# Client-side
 <client>
-<server>
-none
-</server>
 <features>
 http
 </features>
@@ -24,11 +17,10 @@ http
 attempt connect to non-listening socket
 </name>
 <command>
-%HOSTIP:%NOLISTENPORT
+--trace-config all %HOSTIP:%NOLISTENPORT
 </command>
 </client>
 
-# Verify data after the test has been "shot"
 <verify>
 <errorcode>
 7

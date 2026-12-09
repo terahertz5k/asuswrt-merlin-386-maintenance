@@ -144,7 +144,7 @@ static bool generate_iv(private_iv_manager_t *this, iv_data_t *iv)
 	else
 	{
 		/* initial phase 2 IV = hash(last_phase1_block | mid) */
-		uint32_t net;;
+		uint32_t net;
 		chunk_t data;
 
 		net = htonl(iv->mid);
@@ -352,6 +352,7 @@ iv_manager_t *iv_manager_create(int max_exchanges)
 	{
 		this->max_exchanges = lib->settings->get_int(lib->settings,
 					"%s.max_ikev1_exchanges", MAX_EXCHANGES_DEFAULT, lib->ns);
+		this->max_exchanges = this->max_exchanges ?: MAX_EXCHANGES_DEFAULT;
 	}
 	return &this->public;
 }

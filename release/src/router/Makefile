@@ -689,7 +689,9 @@ obj-y += $(BUSYBOX)
 obj-y += shared
 obj-y += nvram$(BCMEX)$(EX7)
 
-ifeq ($(RTCONFIG_OPENSSL11),y)
+ifeq ($(BUILD_NAME),RT-AC86U)
+OPENSSL := openssl-3.5.10
+else ifeq ($(RTCONFIG_OPENSSL11),y)
 OPENSSL := openssl-1.1
 else ifeq ($(RTCONFIG_OPENSSL10),y)
 OPENSSL := openssl-1.0
@@ -5121,9 +5123,9 @@ rstats: nvram$(BCMEX)$(EX7) shared $(if $(BCM_502L07P2),ethctl_lib)
 rstats-install:
 	$(MAKE) -C rstats INSTALLDIR=$(INSTALLDIR)/rstats install
 
-dropbear/config.h.in: $(if $(RTCONFIG_PROTECTION_SERVER),protect_srv-stage,)
+dropbear/src/config.h.in: $(if $(RTCONFIG_PROTECTION_SERVER),protect_srv-stage,)
 
-dropbear/config.h: dropbear/config.h.in
+dropbear/config.h: dropbear/src/config.h.in
 	cd dropbear && \
 		CPPFLAGS="-O2 -Wall $(EXTRACFLAGS) -DARGTYPE=3 -ffunction-sections -fdata-sections -I$(STAGEDIR)/usr/include \
 			$(if $(RTCONFIG_PROTECTION_SERVER),-DSECURITY_NOTIFY,)" \
@@ -6221,12 +6223,37 @@ $(OPENVPN_OPENSSL_DIR)/Makefile: $(OPENVPN_OPENSSL_ARCHIVE) $(TOP)/Makefile
 	tar -xzf "$(OPENVPN_OPENSSL_ARCHIVE)" -C "$(TOP)"
 	cd "$(OPENVPN_OPENSSL_DIR)" && \
 		CROSS_COMPILE= CC="$(CC)" AR="$(AR)" RANLIB="$(RANLIB)" \
-		perl ./Configure linux-armv4 shared no-apps no-docs no-tests no-quic \
-			--prefix=/usr --libdir=lib/openvpn --openssldir=/etc/ssl -Os
+		perl ./Configure linux-armv4 shared no-docs no-tests no-quic \
+			--prefix=/usr --libdir=lib --openssldir=/etc/ssl -Os
 
 $(OPENVPN_OPENSSL_DIR)/.merlin-build: $(OPENVPN_OPENSSL_DIR)/Makefile
 	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" $(PARALLEL_BUILD) CROSS_COMPILE= build_sw
 	touch "$@"
+
+openssl-3.5.10: openssl-1.1 $(OPENVPN_OPENSSL_DIR)/.merlin-build
+	$(MAKE) $@-stage
+
+openssl-3.5.10/Makefile: $(OPENVPN_OPENSSL_DIR)/Makefile
+
+openssl-3.5.10-stage:
+	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" CROSS_COMPILE= install_sw DESTDIR="$(STAGEDIR)"
+
+openssl-3.5.10-clean:
+	[ ! -f "$(OPENVPN_OPENSSL_DIR)/Makefile" ] || $(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" CROSS_COMPILE= clean
+	rm -f "$(OPENVPN_OPENSSL_DIR)/Makefile" "$(OPENVPN_OPENSSL_DIR)/.merlin-build"
+
+openssl-3.5.10-install:
+	# Keep the 1.1 SONAMEs for the bundled binaries built against that ABI.
+	$(MAKE) openssl-1.1-install
+	install -D "$(OPENVPN_OPENSSL_DIR)/libssl.so.3" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libssl.so.3
+	install -D "$(OPENVPN_OPENSSL_DIR)/libcrypto.so.3" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libcrypto.so.3
+	install -D "$$($(CC) -print-file-name=libatomic.so.1)" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libatomic.so.1
+	install -D "$(OPENVPN_OPENSSL_DIR)/providers/legacy.so" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/ossl-modules/legacy.so
+	install -D -m 0500 "$(OPENVPN_OPENSSL_DIR)/apps/openssl" $(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
+	cd $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib && ln -sfn libcrypto.so.3 libcrypto.so && ln -sfn libssl.so.3 libssl.so
+	$(STRIP) $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libcrypto.so.3 $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libssl.so.3 \
+		$(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/libatomic.so.1 $(INSTALLDIR)$(INSTALLSUBDIR)/usr/lib/ossl-modules/legacy.so \
+		$(INSTALLDIR)$(INSTALLSUBDIR)/usr/sbin/openssl
 
 openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) openvpn/Makefile
 	$(MAKE) -C $@ $(PARALLEL_BUILD)
@@ -6247,7 +6274,7 @@ openvpn/Makefile: $(OPENVPN_OPENSSL_DIR)/.merlin-build | lzo$(LZO_VER) lz4 libca
 		CFLAGS="-O3 -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections -std=gnu99 \
 			-DASUSWRT -I$(TOP)/libcap-ng/src" \
 		LDFLAGS="$(EXTRALDFLAGS) -ffunction-sections -fdata-sections \
-			-Wl,--gc-sections,--disable-new-dtags,-rpath,/usr/lib/openvpn \
+			-Wl,--gc-sections \
 			-lpthread -ldl \
 			-L$(TOP)/zlib -lz" \
 		IPROUTE="/usr/sbin/ip" \
@@ -6265,11 +6292,6 @@ openvpn-clean:
 
 openvpn-install:
 	set -e; if [ -f openvpn/Makefile ] ; then \
-		install -D "$(OPENVPN_OPENSSL_DIR)/libssl.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libssl.so.3 ; \
-		install -D "$(OPENVPN_OPENSSL_DIR)/libcrypto.so.3" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libcrypto.so.3 ; \
-		install -D "$(OPENVPN_OPENSSL_DIR)/providers/legacy.so" $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
-		install -D "$$($(CC) -print-file-name=libatomic.so.1)" $(INSTALLDIR)/openvpn/usr/lib/openvpn/libatomic.so.1 ; \
-		$(STRIP) $(INSTALLDIR)/openvpn/usr/lib/openvpn/*.so.* $(INSTALLDIR)/openvpn/usr/lib/openvpn/ossl-modules/legacy.so ; \
 		install -D openvpn/src/openvpn/.libs/openvpn $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		$(STRIP) -s $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
 		chmod 0500 $(INSTALLDIR)/openvpn/usr/sbin/openvpn ; \
@@ -6629,10 +6651,11 @@ strongswan/configure:
 
 strongswan/Makefile: strongswan/configure
 	cd strongswan && \
-	ac_cv_prog_cc_c99=no $(CONFIGURE) \
+	$(CONFIGURE) \
 	--prefix=/usr/ --bindir=/usr/sbin --sysconfdir=/etc/ --localstatedir=/var/ --libexecdir=/usr/lib \
 	--enable-silent-rules \
 	--disable-gmp --enable-openssl \
+	--enable-stroke --enable-ikev1 \
 	--enable-acert --enable-agent \
 	--enable-md4 \
 	--enable-eap-identity --enable-eap-md5 --enable-eap-mschapv2 --enable-eap-tls --enable-eap-peap \
@@ -6796,7 +6819,7 @@ curl/Makefile: curl/configure
 		--disable-threaded-resolver --disable-ntlm-wb \
 		--disable-doh --disable-netrc --disable-dnsshuffle \
 		$(if $(RTCONFIG_TR069),--with-libssh2=$(STAGEDIR)/usr,--without-zlib) \
-		$(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),--with-ssl=$(TOP)/openssl --with-ca-fallback,--without-ssl) \
+		$(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),--with-openssl=$(STAGEDIR)/usr --with-ca-fallback,--without-ssl) \
 		$(if $(RTCONFIG_MBEDTLS),--with-mbedtls=$(STAGEDIR)/usr,--without-mbedtls) \
 		$(if $(RTCONFIG_WOLFSSL),--with-wolfssl=$(STAGEDIR)/usr,--without-wolfssl) \
 		--with-ca-bundle=/etc/ssl/certs/ca-certificates.crt \
@@ -6819,11 +6842,10 @@ curl: $(if $(RTCONFIG_OPENSSL11)$(RTCONFIG_OPENSSL10),openssl,) $(if $(RTCONFIG_
 
 curl-install:
 	@$(SEP)
-	install -D curl/lib/.libs/libcurl.so.4.8.0 $(INSTALLDIR)/curl/usr/lib/libcurl.so.4.8.0
-	$(if $(RTCONFIG_DEBUG),,$(STRIP) $(INSTALLDIR)/curl/usr/lib/libcurl.so.4.8.0)
-	cd $(INSTALLDIR)/curl/usr/lib && \
-		ln -sf libcurl.so.4.8.0 libcurl.so && \
-		ln -sf libcurl.so.4.8.0 libcurl.so.4
+	set -e; curl_lib=$$(readlink curl/lib/.libs/libcurl.so.4) ; \
+		install -D curl/lib/.libs/libcurl.so.4 $(INSTALLDIR)/curl/usr/lib/$$curl_lib ; \
+		$(if $(RTCONFIG_DEBUG),:,$(STRIP) $(INSTALLDIR)/curl/usr/lib/$$curl_lib) ; \
+		cd $(INSTALLDIR)/curl/usr/lib && ln -sf $$curl_lib libcurl.so && ln -sf $$curl_lib libcurl.so.4
 #ifeq ($(or $(RTCONFIG_SPEEDTEST),$(RTCONFIG_LETSENCRYPT)),y)
 	# for speedtest
 	install -D curl/src/.libs/curl $(INSTALLDIR)/curl/usr/sbin/curl

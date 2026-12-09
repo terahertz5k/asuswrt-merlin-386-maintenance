@@ -23,63 +23,124 @@
  ***************************************************************************/
 #include "tool_setup.h"
 
-#define ENABLE_CURLX_PRINTF
-
-/* use our own printf() functions */
-#include "curlx.h"
 #include "tool_cfgable.h"
 #include "tool_writeout_json.h"
 #include "tool_writeout.h"
 
-#define MAX_JSON_STRING 100000
+/* return the length of the valid UTF-8 sequence that starts at 'i', or 0 */
+static size_t utf8len(const unsigned char *i, const unsigned char *end)
+{
+  unsigned char lo = 0x80, hi = 0xbf; /* allowed range of the second byte */
+  size_t n, k;
+
+  if(*i >= 0xc2 && *i <= 0xdf)
+    n = 2;
+  else if(*i >= 0xe0 && *i <= 0xef) {
+    n = 3;
+    if(*i == 0xe0)
+      lo = 0xa0; /* no overlong forms */
+    else if(*i == 0xed)
+      hi = 0x9f; /* no surrogates */
+  }
+  else if(*i >= 0xf0 && *i <= 0xf4) {
+    n = 4;
+    if(*i == 0xf0)
+      lo = 0x90; /* no overlong forms */
+    else if(*i == 0xf4)
+      hi = 0x8f; /* nothing above U+10FFFF */
+  }
+  else
+    return 0;
+
+  if((size_t)(end - i) < n || i[1] < lo || i[1] > hi)
+    return 0;
+  for(k = 2; k < n; k++)
+    if((i[k] & 0xc0) != 0x80)
+      return 0;
+  return n;
+}
+
+/* The longest json form of one character is \u00XX. */
+#define JSON_ESC_MAX 6
+
+/* Write the json form of the character at *inp to buf, which must have room
+   for JSON_ESC_MAX bytes, and move *inp past it. A valid UTF-8 sequence is
+   one character. Return the number of bytes written. */
+static size_t jsonescape(const unsigned char **inp, const unsigned char *end,
+                         bool lowercase, char *buf)
+{
+  static const char hex[] = "0123456789abcdef";
+  const unsigned char *i = *inp;
+  const char *esc = NULL;
+
+  *inp = i + 1;
+  switch(*i) {
+  case '\\':
+    esc = "\\\\";
+    break;
+  case '\"':
+    esc = "\\\"";
+    break;
+  case '\b':
+    esc = "\\b";
+    break;
+  case '\f':
+    esc = "\\f";
+    break;
+  case '\n':
+    esc = "\\n";
+    break;
+  case '\r':
+    esc = "\\r";
+    break;
+  case '\t':
+    esc = "\\t";
+    break;
+  default:
+    break;
+  }
+  if(esc) {
+    memcpy(buf, esc, 2);
+    return 2;
+  }
+  if(*i >= 0x80) {
+    size_t n = utf8len(i, end);
+    if(n) {
+      memcpy(buf, i, n);
+      *inp = i + n;
+      return n;
+    }
+    /* not UTF-8, escape the byte as if it was ISO-8859-1 */
+  }
+  if(*i < 32 || *i >= 0x80) {
+    buf[0] = '\\';
+    buf[1] = 'u';
+    buf[2] = buf[3] = '0';
+    buf[4] = hex[*i >> 4];
+    buf[5] = hex[*i & 0xf];
+    return JSON_ESC_MAX;
+  }
+  buf[0] = (char)*i;
+  if(lowercase && (*i >= 'A' && *i <= 'Z'))
+    /* do not use tolower() since that is locale specific */
+    buf[0] |= ('a' - 'A');
+  return 1;
+}
 
 /* provide the given string in dynbuf as a quoted json string, but without the
    outer quotes. The buffer is not inited by this function.
 
-   Return 0 on success, non-zero on error.
-*/
-int jsonquoted(const char *in, size_t len,
-               struct curlx_dynbuf *out, bool lowercase)
+   Return 0 on success, non-zero on error. */
+int jsonquoted(const char *in, size_t len, struct dynbuf *out, bool lowercase)
 {
-  const char *i = in;
-  const char *in_end = &in[len];
+  const unsigned char *i = (const unsigned char *)in;
+  const unsigned char *in_end = &i[len];
   CURLcode result = CURLE_OK;
 
-  for(; (i < in_end) && !result; i++) {
-    switch(*i) {
-    case '\\':
-      result = curlx_dyn_addn(out, "\\\\", 2);
-      break;
-    case '\"':
-      result = curlx_dyn_addn(out, "\\\"", 2);
-      break;
-    case '\b':
-      result = curlx_dyn_addn(out, "\\b", 2);
-      break;
-    case '\f':
-      result = curlx_dyn_addn(out, "\\f", 2);
-      break;
-    case '\n':
-      result = curlx_dyn_addn(out, "\\n", 2);
-      break;
-    case '\r':
-      result = curlx_dyn_addn(out, "\\r", 2);
-      break;
-    case '\t':
-      result = curlx_dyn_addn(out, "\\t", 2);
-      break;
-    default:
-      if(*i < 32)
-        result = curlx_dyn_addf(out, "\\u%04x", *i);
-      else {
-        char o = *i;
-        if(lowercase && (o >= 'A' && o <= 'Z'))
-          /* do not use tolower() since that's locale specific */
-          o |= ('a' - 'A');
-        result = curlx_dyn_addn(out, &o, 1);
-      }
-      break;
-    }
+  while((i < in_end) && !result) {
+    char esc[JSON_ESC_MAX];
+    size_t elen = jsonescape(&i, in_end, lowercase, esc);
+    result = curlx_dyn_addn(out, esc, elen);
   }
   if(result)
     return (int)result;
@@ -88,42 +149,47 @@ int jsonquoted(const char *in, size_t len,
 
 void jsonWriteString(FILE *stream, const char *in, bool lowercase)
 {
-  struct curlx_dynbuf out;
-  curlx_dyn_init(&out, MAX_JSON_STRING);
+  const unsigned char *i = (const unsigned char *)in;
+  const unsigned char *in_end = &i[strlen(in)];
+  char buf[128];
+  size_t len = 0;
 
-  if(!jsonquoted(in, strlen(in), &out, lowercase)) {
-    fputc('\"', stream);
-    if(curlx_dyn_len(&out))
-      fputs(curlx_dyn_ptr(&out), stream);
-    fputc('\"', stream);
+  /* escape into a small buffer and write it whenever it gets full: there is
+     no size limit to pick and no allocation that can fail and lose the value,
+     and an unbuffered stream gets no write call per byte */
+  fputc('\"', stream);
+  while(i < in_end) {
+    len += jsonescape(&i, in_end, lowercase, &buf[len]);
+    if(len > sizeof(buf) - JSON_ESC_MAX) {
+      fwrite(buf, 1, len, stream);
+      len = 0;
+    }
   }
-  curlx_dyn_free(&out);
+  if(len)
+    fwrite(buf, 1, len, stream);
+  fputc('\"', stream);
 }
 
 void ourWriteOutJSON(FILE *stream, const struct writeoutvar mappings[],
+                     size_t nentries,
                      struct per_transfer *per, CURLcode per_result)
 {
-  int i;
+  size_t i;
 
   fputs("{", stream);
 
-  for(i = 0; mappings[i].name != NULL; i++) {
+  for(i = 0; i < nentries; i++) {
     if(mappings[i].writefunc &&
-       mappings[i].writefunc(stream, &mappings[i], per, per_result, true))
+       mappings[i].writefunc(stream, &mappings[i], per, per_result, TRUE))
       fputs(",", stream);
   }
 
   /* The variables are sorted in alphabetical order but as a special case
      curl_version (which is not actually a --write-out variable) is last. */
-  fprintf(stream, "\"curl_version\":");
+  curl_mfprintf(stream, "\"curl_version\":");
   jsonWriteString(stream, curl_version(), FALSE);
-  fprintf(stream, "}");
+  curl_mfprintf(stream, "}");
 }
-
-#ifdef _MSC_VER
-/* warning C4706: assignment within conditional expression */
-#pragma warning(disable:4706)
-#endif
 
 void headerJSON(FILE *stream, struct per_transfer *per)
 {
@@ -132,7 +198,7 @@ void headerJSON(FILE *stream, struct per_transfer *per)
 
   fputc('{', stream);
   while((header = curl_easy_nextheader(per->curl, CURLH_HEADER, -1,
-                                       prev))) {
+                                       prev)) != NULL) {
     if(header->amount > 1) {
       if(!header->index) {
         /* act on the 0-index entry and pull the others in, then output in a
@@ -151,8 +217,7 @@ void headerJSON(FILE *stream, struct per_transfer *per)
           if(++i >= a)
             break;
           fputc(',', stream);
-          if(curl_easy_header(per->curl, name, i, CURLH_HEADER,
-                              -1, &header))
+          if(curl_easy_header(per->curl, name, i, CURLH_HEADER, -1, &header))
             break;
         } while(1);
         fputc(']', stream);

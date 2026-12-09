@@ -112,12 +112,13 @@ METHOD(payload_t, verify, status_t,
 	private_certreq_payload_t *this)
 {
 	if (this->type == PLV2_CERTREQ &&
-		this->encoding == ENC_X509_SIGNATURE)
+		(this->encoding == ENC_X509_SIGNATURE ||
+		 this->encoding == ENC_OCSP_CONTENT))
 	{
 		if (this->data.len % HASH_SIZE_SHA1)
 		{
-			DBG1(DBG_ENC, "invalid X509 hash length (%d) in certreq",
-				 this->data.len);
+			DBG1(DBG_ENC, "invalid hash length (%d) in %N cert request",
+				 this->data.len, cert_encoding_names, this->encoding);
 			return FAILED;
 		}
 	}
@@ -244,6 +245,8 @@ METHOD(certreq_payload_t, get_cert_type, certificate_type_t,
 	{
 		case ENC_X509_SIGNATURE:
 			return CERT_X509;
+		case ENC_OCSP_CONTENT:
+			return CERT_X509_OCSP_REQUEST;
 		default:
 			return CERT_ANY;
 	}
@@ -301,6 +304,9 @@ certreq_payload_t *certreq_payload_create_type(certificate_type_t type)
 	{
 		case CERT_X509:
 			this->encoding = ENC_X509_SIGNATURE;
+			break;
+		case CERT_X509_OCSP_REQUEST:
+			this->encoding = ENC_OCSP_CONTENT;
 			break;
 		default:
 			DBG1(DBG_ENC, "certificate type %N not supported in requests",

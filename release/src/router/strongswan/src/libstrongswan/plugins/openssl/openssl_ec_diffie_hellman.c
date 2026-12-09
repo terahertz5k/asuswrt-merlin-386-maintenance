@@ -201,7 +201,7 @@ error:
 METHOD(key_exchange_t, set_public_key, bool,
 	private_openssl_ec_diffie_hellman_t *this, chunk_t value)
 {
-	if (!key_exchange_verify_pubkey(this->group, value))
+	if (!key_exchange_check_pubkey_len(this->group, value))
 	{
 		return FALSE;
 	}
@@ -290,7 +290,7 @@ int openssl_ecdh_group_to_nid(key_exchange_method_t group)
 		case ECP_521_BIT:
 			return NID_secp521r1;
 /* added with 1.0.2 */
-#if OPENSSL_VERSION_NUMBER >= 0x10002000L
+#if OPENSSL_VERSION_NUMBER >= 0x10002000L || defined(OPENSSL_IS_AWSLC)
 		case ECP_224_BP:
 			return NID_brainpoolP224r1;
 		case ECP_256_BP:
@@ -304,6 +304,8 @@ int openssl_ecdh_group_to_nid(key_exchange_method_t group)
 			return 0;
 	}
 }
+
+#ifdef TESTABLE_KE
 
 /**
  * Parse the given private key as BIGNUM and calculate the corresponding public
@@ -337,8 +339,8 @@ static bool ecp2chunk(EC_GROUP *group, EC_POINT *point, chunk_t *chunk)
 	return chunk->len;
 }
 
-METHOD(key_exchange_t, set_private_key, bool,
-	private_openssl_ec_diffie_hellman_t *this, chunk_t value)
+METHOD(key_exchange_t, set_seed, bool,
+	private_openssl_ec_diffie_hellman_t *this, chunk_t value, drbg_t *drbg)
 {
 	BIGNUM *priv = NULL;
 	EC_POINT *pub = NULL;
@@ -390,8 +392,8 @@ METHOD(key_exchange_t, set_private_key, bool,
 
 #else /* OPENSSL_VERSION_NUMBER */
 
-METHOD(key_exchange_t, set_private_key, bool,
-	private_openssl_ec_diffie_hellman_t *this, chunk_t value)
+METHOD(key_exchange_t, set_seed, bool,
+	private_openssl_ec_diffie_hellman_t *this, chunk_t value, drbg_t *drbg)
 {
 	EC_KEY *key = NULL;
 	EC_POINT *pub = NULL;
@@ -429,6 +431,7 @@ error:
 }
 
 #endif /* OPENSSL_VERSION_NUMBER */
+#endif /* TESTABLE_KE */
 
 METHOD(key_exchange_t, destroy, void,
 	private_openssl_ec_diffie_hellman_t *this)
@@ -460,13 +463,16 @@ openssl_ec_diffie_hellman_t *openssl_ec_diffie_hellman_create(key_exchange_metho
 				.get_shared_secret = _get_shared_secret,
 				.set_public_key = _set_public_key,
 				.get_public_key = _get_public_key,
-				.set_private_key = _set_private_key,
 				.get_method = _get_method,
 				.destroy = _destroy,
 			},
 		},
 		.group = group,
 	);
+
+#ifdef TESTABLE_KE
+	this->public.ke.set_seed = _set_seed;
+#endif
 
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
 	this->ec_group = EC_GROUP_new_by_curve_name(curve);

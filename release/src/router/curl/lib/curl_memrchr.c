@@ -21,19 +21,11 @@
  * SPDX-License-Identifier: curl
  *
  ***************************************************************************/
-
 #include "curl_setup.h"
 
-#include <curl/curl.h>
-
 #include "curl_memrchr.h"
-#include "curl_memory.h"
-
-/* The last #include file should be: */
-#include "memdebug.h"
 
 #ifndef HAVE_MEMRCHR
-
 /*
  * Curl_memrchr()
  *
@@ -42,23 +34,14 @@
  * backwards from the end of the n bytes pointed to by s instead of forward
  * from the beginning.
  */
-
-void *
-Curl_memrchr(const void *s, int c, size_t n)
+void *Curl_memrchr(const void *s, int c, size_t n)
 {
-  if(n > 0) {
-    const unsigned char *p = s;
-    const unsigned char *q = s;
+  const unsigned char *p = s;
 
-    p += n - 1;
-
-    while(p >= q) {
-      if(*p == (unsigned char)c)
-        return (void *)p;
-      p--;
-    }
+  while(n) {
+    if(p[--n] == (unsigned char)c)
+      return CURL_UNCONST(p + n);
   }
   return NULL;
 }
-
 #endif /* HAVE_MEMRCHR */

@@ -17,6 +17,7 @@ libstrongswan_botan_la_SOURCES = \
 	botan_hasher.h botan_hasher.c \
 	botan_hmac.h botan_hmac.c \
 	botan_kdf.h botan_kdf.c \
+	botan_kem.h botan_kem.c \
 	botan_crypter.h botan_crypter.c \
 	botan_rsa_public_key.h botan_rsa_public_key.c \
 	botan_rsa_private_key.h botan_rsa_private_key.c \
@@ -26,6 +27,8 @@ libstrongswan_botan_la_SOURCES = \
 	botan_ec_private_key.h botan_ec_private_key.c \
 	botan_ed_public_key.h botan_ed_public_key.c \
 	botan_ed_private_key.h botan_ed_private_key.c \
+	botan_ml_dsa_public_key.h botan_ml_dsa_public_key.c \
+	botan_ml_dsa_private_key.h botan_ml_dsa_private_key.c \
 	botan_util.h botan_util.c \
 	botan_util_keys.h botan_util_keys.c \
 	botan_aead.h botan_aead.c \

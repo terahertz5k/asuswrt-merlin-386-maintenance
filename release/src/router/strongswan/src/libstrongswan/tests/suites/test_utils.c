@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2013-2015 Tobias Brunner
+ * Copyright (C) 2013-2026 Tobias Brunner
  *
  * Copyright (C) secunet Security Networks AG
  *
@@ -54,24 +54,35 @@ END_TEST
 
 START_TEST(test_return_functions)
 {
+	void *(*test_ptr)(char*,int,void*,int,char*);
+	bool (*test_bool)(char*,int,void*,int,char*);
+	status_t (*test_status)(char*,int,void*,int,char*);
+	void (*test_void)(char*,int,void*,int,char*);
+
 	ck_assert(return_null() == NULL);
-	ck_assert(return_null("asdf", 5, NULL, 1, "qwer") == NULL);
+	test_ptr = (void*)return_null;
+	ck_assert(test_ptr("asdf", 5, NULL, 1, "qwer") == NULL);
 
 	ck_assert(return_true() == TRUE);
-	ck_assert(return_true("asdf", 5, NULL, 1, "qwer") == TRUE);
+	test_bool = (void*)return_true;
+	ck_assert(test_bool("asdf", 5, NULL, 1, "qwer") == TRUE);
 
 	ck_assert(return_false() == FALSE);
-	ck_assert(return_false("asdf", 5, NULL, 1, "qwer") == FALSE);
+	test_bool = (void*)return_false;
+	ck_assert(test_bool("asdf", 5, NULL, 1, "qwer") == FALSE);
 
 	ck_assert(return_failed() == FAILED);
-	ck_assert(return_failed("asdf", 5, NULL, 1, "qwer") == FAILED);
+	test_status = (void*)return_failed;
+	ck_assert(test_status("asdf", 5, NULL, 1, "qwer") == FAILED);
 
 	ck_assert(return_success() == SUCCESS);
-	ck_assert(return_success("asdf", 5, NULL, 1, "qwer") == SUCCESS);
+	test_status = (void*)return_success;
+	ck_assert(test_status("asdf", 5, NULL, 1, "qwer") == SUCCESS);
 
 	/* just make sure this works */
 	nop();
-	nop("asdf", 5, NULL, 1, "qwer");
+	test_void = (void*)nop;
+	test_void("asdf", 5, NULL, 1, "qwer");
 }
 END_TEST
 
@@ -116,43 +127,348 @@ START_TEST(test_timeval_add_ms)
 END_TEST
 
 /*******************************************************************************
- * timespan_from_string
+ * [u]int64_from_string
+ */
+
+static struct {
+	char *s;
+	int b;
+	char e;
+	bool v;
+	uint64_t i;
+} ufs_data[] = {
+	{NULL,	0,	'\0',	FALSE,	0},
+	{"",	0,	'\0',	FALSE,	0},
+	{"  ",	0,	'\0',	FALSE,	0},
+	{"-",	0,	'\0',	FALSE,	0},
+	{"+",	0,	'\0',	FALSE,	0},
+	{"a",	0,	'\0',	FALSE,	0},
+	{"0",	0,	'\0',	TRUE,	0},
+	{"-0",	0,	'\0',	FALSE,	0},
+	{"5",	0,	'\0',	TRUE,	5},
+	{"5",	2,	'\0',	FALSE,	0},
+	{" 5",	0,	'\0',	TRUE,	5},
+	{"\t5",	0,	'\0',	TRUE,	5},
+	{"+5",	0,	'\0',	TRUE,	5},
+	{"-5",	0,	'\0',	FALSE,	0},
+	{" -5",	0,	'\0',	FALSE,	0},
+	{"5s",	0,	's',	TRUE,	5},
+	{"010",	0,	'\0',	TRUE,	8},
+	{"010",	2,	'\0',	TRUE,	2},
+	{"010",	10,	'\0',	TRUE,	10},
+	{"0x10",	0,	'\0',	TRUE,	16},
+	{"0x10",	10,	'x',	TRUE,	0},
+	{"0x10",	16,	'\0',	TRUE,	16},
+	{"0x10s",	0,	's',	TRUE,	16},
+	{"18446744073709551615",	0,	'\0',	TRUE,	UINT64_MAX},
+	{"18446744073709551615s",	0,	's',	TRUE,	UINT64_MAX},
+	{"18446744073709551616",	0,	'\0',	FALSE,	0},
+	{"18446744073709551616s",	0,	'\0',	FALSE,	0},
+};
+
+START_TEST(test_uint64_from_string)
+{
+	char *end;
+	uint64_t val = 42;
+
+	ck_assert(!uint64_from_string(ufs_data[_i].s, NULL, ufs_data[_i].b, NULL));
+	ck_assert(!uint64_from_string(ufs_data[_i].s, &end, ufs_data[_i].b, NULL));
+	ck_assert(uint64_from_string(ufs_data[_i].s, NULL, ufs_data[_i].b,
+								 &val) == ufs_data[_i].v);
+	if (ufs_data[_i].v)
+	{
+		ck_assert_int_eq(val, ufs_data[_i].i);
+	}
+	else
+	{
+		ck_assert_int_eq(val, 42);
+	}
+	val = 42;
+	ck_assert(uint64_from_string(ufs_data[_i].s, &end, ufs_data[_i].b,
+								 &val) == ufs_data[_i].v);
+	if (ufs_data[_i].v)
+	{
+		ck_assert_int_eq(val, ufs_data[_i].i);
+		ck_assert_int_eq(ufs_data[_i].e, *end);
+	}
+	else
+	{
+		ck_assert_int_eq(val, 42);
+	}
+}
+END_TEST
+
+START_TEST(test_uintx_from_string)
+{
+	char *end;
+	uint32_t val32 = 0;
+	uint16_t val16 = 0;
+	uint8_t val8 = 0;
+
+	/* the main parsing functionality is already tested above, so only check
+	 * range enforcement for smaller integer types */
+	ck_assert(!uint32_from_string("4294967295", NULL, 0, NULL));
+	ck_assert(!uint32_from_string("4294967295", &end, 0, NULL));
+	ck_assert(uint32_from_string("4294967295", NULL, 0, &val32));
+	ck_assert(uint32_from_string("4294967295", &end, 0, &val32));
+	ck_assert_int_eq(val32, UINT32_MAX);
+	ck_assert(!uint32_from_string("4294967296", &end, 0, &val32));
+
+	ck_assert(!uint16_from_string("65535", NULL, 0, NULL));
+	ck_assert(!uint16_from_string("65535", &end, 0, NULL));
+	ck_assert(uint16_from_string("65535", NULL, 0, &val16));
+	ck_assert(uint16_from_string("65535", &end, 0, &val16));
+	ck_assert_int_eq(val16, UINT16_MAX);
+	ck_assert(!uint16_from_string("65536", &end, 0, &val16));
+
+	ck_assert(!uint8_from_string("255", NULL, 0, NULL));
+	ck_assert(!uint8_from_string("255", &end, 0, NULL));
+	ck_assert(uint8_from_string("255", NULL, 0, &val8));
+	ck_assert(uint8_from_string("255", &end, 0, &val8));
+	ck_assert_int_eq(val8, UINT8_MAX);
+	ck_assert(!uint8_from_string("256", &end, 0, &val8));
+}
+END_TEST
+
+
+static struct {
+	char *s;
+	int b;
+	char e;
+	bool v;
+	int64_t i;
+} ifs_data[] = {
+	{NULL,	0,	'\0',	FALSE,	0},
+	{"",	0,	'\0',	FALSE,	0},
+	{"  ",	0,	'\0',	FALSE,	0},
+	{"-",	0,	'\0',	FALSE,	0},
+	{"+",	0,	'\0',	FALSE,	0},
+	{"a",	0,	'\0',	FALSE,	0},
+	{"0",	0,	'\0',	TRUE,	0},
+	{"-0",	0,	'\0',	TRUE,	0},
+	{"5",	0,	'\0',	TRUE,	5},
+	{"5",	2,	'\0',	FALSE,	0},
+	{" 5",	0,	'\0',	TRUE,	5},
+	{"\t5",	0,	'\0',	TRUE,	5},
+	{"+5",	0,	'\0',	TRUE,	5},
+	{"-5",	0,	'\0',	TRUE,	-5},
+	{" -5",	0,	'\0',	TRUE,	-5},
+	{"5s",	0,	's',	TRUE,	5},
+	{"010",	0,	'\0',	TRUE,	8},
+	{"010",	2,	'\0',	TRUE,	2},
+	{"010",	10,	'\0',	TRUE,	10},
+	{"0x10",	0,	'\0',	TRUE,	16},
+	{"0x10",	10,	'x',	TRUE,	0},
+	{"0x10",	16,	'\0',	TRUE,	16},
+	{"-0x10",	16,	'\0',	TRUE,	-16},
+	{"0x10s",	0,	's',	TRUE,	16},
+	{"-0x10s",	0,	's',	TRUE,	-16},
+	{"9223372036854775807",		0,	'\0',	TRUE,	INT64_MAX},
+	{"9223372036854775807s",	0,	's',	TRUE,	INT64_MAX},
+	{"9223372036854775808",		0,	'\0',	FALSE,	0},
+	{"9223372036854775808s",	0,	'\0',	FALSE,	0},
+	{"-9223372036854775808",	0,	'\0',	TRUE,	INT64_MIN},
+	{"-9223372036854775808s",	0,	's',	TRUE,	INT64_MIN},
+	{"-9223372036854775809",	0,	'\0',	FALSE,	0},
+	{"-9223372036854775809s",	0,	'\0',	FALSE,	0},
+};
+
+START_TEST(test_int64_from_string)
+{
+	char *end;
+	int64_t val = 42;
+
+	ck_assert(!int64_from_string(ifs_data[_i].s, NULL, ifs_data[_i].b, NULL));
+	ck_assert(!int64_from_string(ifs_data[_i].s, &end, ifs_data[_i].b, NULL));
+	ck_assert(int64_from_string(ifs_data[_i].s, NULL, ifs_data[_i].b,
+								&val) == ifs_data[_i].v);
+	if (ifs_data[_i].v)
+	{
+		ck_assert_int_eq(val, ifs_data[_i].i);
+	}
+	else
+	{
+		ck_assert_int_eq(val, 42);
+	}
+	val = 42;
+	ck_assert(int64_from_string(ifs_data[_i].s, &end, ifs_data[_i].b,
+								&val) == ifs_data[_i].v);
+	if (ifs_data[_i].v)
+	{
+		ck_assert_int_eq(val, ifs_data[_i].i);
+		ck_assert_int_eq(ifs_data[_i].e, *end);
+	}
+	else
+	{
+		ck_assert_int_eq(val, 42);
+	}
+}
+END_TEST
+
+START_TEST(test_intx_from_string)
+{
+	char *end;
+	int32_t val32 = 0;
+
+	/* the main parsing functionality is already tested above, so only check
+	 * range enforcement for smaller integer types */
+	ck_assert(!int32_from_string("2147483647", NULL, 0, NULL));
+	ck_assert(!int32_from_string("2147483647", &end, 0, NULL));
+	ck_assert(int32_from_string("2147483647", NULL, 0, &val32));
+	ck_assert(int32_from_string("2147483647", &end, 0, &val32));
+	ck_assert_int_eq(val32, INT32_MAX);
+	ck_assert(!int32_from_string("2147483648", &end, 0, &val32));
+
+	ck_assert(int32_from_string("-2147483648", &end, 0, &val32));
+	ck_assert_int_eq(val32, INT32_MIN);
+	ck_assert(!int32_from_string("-2147483649", &end, 0, &val32));
+}
+END_TEST
+
+/*******************************************************************************
+ * base_from_string
+ */
+
+START_TEST(test_base_from_string)
+{
+	ck_assert_int_eq(base_from_string(NULL), 10);
+	ck_assert_int_eq(base_from_string(""), 10);
+	ck_assert_int_eq(base_from_string(" "), 10);
+	ck_assert_int_eq(base_from_string("0"), 10);
+	ck_assert_int_eq(base_from_string(" 0"), 10);
+	ck_assert_int_eq(base_from_string("0x"), 16);
+	ck_assert_int_eq(base_from_string("-0x"), 16);
+	ck_assert_int_eq(base_from_string("+0x"), 16);
+	ck_assert_int_eq(base_from_string(" -0x"), 16);
+	ck_assert_int_eq(base_from_string("  0x"), 16);
+	ck_assert_int_eq(base_from_string("0x2"), 16);
+	ck_assert_int_eq(base_from_string("\t0x2"), 16);
+	ck_assert_int_eq(base_from_string("\t -0x2"), 16);
+}
+END_TEST
+
+/*******************************************************************************
+ * [uint64_]timespan_from_string
  */
 
 static struct {
 	char *s;
 	char *u;
 	bool v;
-	time_t t;
-} ts_data[] = {
+	uint64_t t;
+} ts64_data[] = {
 	{NULL,	NULL,	FALSE,	0},
 	{"",	NULL,	FALSE,	0},
+	{" ",	NULL,	FALSE,	0},
 	{"a",	NULL,	FALSE,	0},
+	{" a",	NULL,	FALSE,	0},
 	{"0",	NULL,	TRUE,	0},
 	{"5",	NULL,	TRUE,	5},
+	{"5 ",	NULL,	FALSE,	0},
+	{" 5",	NULL,	TRUE,	5},
+	{"-5",	NULL,	FALSE,	0},
+	{"0x5",	NULL,	FALSE,	0},
 	{"5s",	NULL,	TRUE,	5},
+	{"5 s",	NULL,	TRUE,	5},
+	{"5s ",	NULL,	FALSE,	0},
+	{"5S",	NULL,	TRUE,	5},
 	{"5m",	NULL,	TRUE,	300},
-	{"5ms",	NULL,	TRUE,	300},
+	{"5M",	NULL,	TRUE,	300},
+	{"5ms",	NULL,	FALSE,	0},
 	{"5h",	NULL,	TRUE,	18000},
+	{"5H",	NULL,	TRUE,	18000},
 	{"5d",	NULL,	TRUE,	432000},
+	{"5D",	NULL,	TRUE,	432000},
 	{"5x",	NULL,	FALSE,	0},
+	{"5 x",	NULL,	FALSE,	0},
 	{"5",	"",		TRUE,	5},
 	{"5",	"m",	TRUE,	300},
 	{"5",	"ms",	TRUE,	300},
 	{"5",	"x",	FALSE,	0},
 	{"5x",	"m",	FALSE,	0},
+	{"213503982334601d",		NULL,	TRUE,	18446744073709526400ULL},
+	{"213503982334602d",		NULL,	FALSE,	0},
+	{"18446744073709551615",	NULL,	TRUE,	UINT64_MAX},
+	{"18446744073709551615s",	NULL,	TRUE,	UINT64_MAX},
+	{"18446744073709551616",	NULL,	FALSE,	0},
+};
+
+START_TEST(test_uint64_timespan_from_string)
+{
+	uint64_t val = 42;
+
+	ck_assert(uint64_timespan_from_string(ts64_data[_i].s, ts64_data[_i].u,
+										  NULL) == ts64_data[_i].v);
+	ck_assert(uint64_timespan_from_string(ts64_data[_i].s, ts64_data[_i].u,
+										  &val) == ts64_data[_i].v);
+	if (ts64_data[_i].v)
+	{
+		ck_assert_int_eq(val, ts64_data[_i].t);
+	}
+	else
+	{
+		ck_assert_int_eq(val, 42);
+	}
+}
+END_TEST
+
+static struct {
+	char *s;
+	char *u;
+	bool v;
+	/* don't use time_t in case it's only 32-bit */
+	uint64_t t;
+} ts_data[] = {
+	{NULL,	NULL,	FALSE,	0},
+	{"",	NULL,	FALSE,	0},
+	{" ",	NULL,	FALSE,	0},
+	{"a",	NULL,	FALSE,	0},
+	{" a",	NULL,	FALSE,	0},
+	{"0",	NULL,	TRUE,	0},
+	{"5",	NULL,	TRUE,	5},
+	{"5 ",	NULL,	FALSE,	0},
+	{" 5",	NULL,	TRUE,	5},
+	{"-5",	NULL,	FALSE,	0},
+	{"0x5",	NULL,	FALSE,	0},
+	{"5s",	NULL,	TRUE,	5},
+	{"5 s",	NULL,	TRUE,	5},
+	{"5s ",	NULL,	FALSE,	0},
+	{"5S",	NULL,	TRUE,	5},
+	{"5m",	NULL,	TRUE,	300},
+	{"5M",	NULL,	TRUE,	300},
+	{"5ms",	NULL,	FALSE,	0},
+	{"5h",	NULL,	TRUE,	18000},
+	{"5H",	NULL,	TRUE,	18000},
+	{"5d",	NULL,	TRUE,	432000},
+	{"5D",	NULL,	TRUE,	432000},
+	{"5x",	NULL,	FALSE,	0},
+	{"5 x",	NULL,	FALSE,	0},
+	{"5",	"",		TRUE,	5},
+	{"5",	"m",	TRUE,	300},
+	{"5",	"ms",	TRUE,	300},
+	{"5",	"x",	FALSE,	0},
+	{"5x",	"m",	FALSE,	0},
+	{"2147483647",				NULL,	TRUE,	INT32_MAX},
+	{"9223372036854775807",		NULL,	TRUE,	INT64_MAX},
+	{"9223372036854775808",		NULL,	FALSE,	0},
 	{"18446744073709551616",	NULL,	FALSE,	0},
 };
 
 START_TEST(test_timespan_from_string)
 {
 	time_t val = 42;
+	bool exp = ts_data[_i].v;
+
+	if (sizeof(time_t) == 4 && ts_data[_i].t > INT32_MAX)
+	{
+		exp = FALSE;
+	}
 
 	ck_assert(timespan_from_string(ts_data[_i].s, ts_data[_i].u,
-								   NULL) == ts_data[_i].v);
+								   NULL) == exp);
 	ck_assert(timespan_from_string(ts_data[_i].s, ts_data[_i].u,
-								   &val) == ts_data[_i].v);
-	if (ts_data[_i].v)
+								   &val) == exp);
+	if (exp)
 	{
 		ck_assert_int_eq(val, ts_data[_i].t);
 	}
@@ -242,6 +558,26 @@ START_TEST(test_round)
 	ck_assert_int_eq(round_down(3, 4), 0);
 	ck_assert_int_eq(round_down(4, 4), 4);
 	ck_assert_int_eq(round_down(5, 4), 4);
+}
+END_TEST
+
+/*******************************************************************************
+ * ref_get/put
+ */
+
+START_TEST(test_refs)
+{
+	refcount_t r = 0xfffffffe;
+
+	ck_assert_int_eq(ref_cur(&r), 0xfffffffe);
+	ck_assert_int_eq(ref_get(&r), 0xffffffff);
+	ck_assert_int_eq(ref_get_nonzero(&r), 1);
+	ck_assert_int_eq(ref_get_nonzero(&r), 2);
+	ck_assert_int_eq(ref_cur(&r), 2);
+	ck_assert(!ref_put(&r));
+	ck_assert_int_eq(ref_cur(&r), 1);
+	ck_assert(ref_put(&r));
+	ck_assert_int_eq(ref_cur(&r), 0);
 }
 END_TEST
 
@@ -349,6 +685,32 @@ START_TEST(test_strpfx)
 	prefix = strpfx(strpfx_data[_i].str, strpfx_data[_i].pfx);
 	ck_assert(prefix == strpfx_data[_i].prefix);
 	prefix = strcasepfx(strpfx_data[_i].str, strpfx_data[_i].pfx);
+	ck_assert(prefix == strpfx_data[_i].case_prefix);
+}
+END_TEST
+
+/*******************************************************************************
+ * strmatch
+ */
+
+START_TEST(test_strmatch_eq)
+{
+	bool eq;
+
+	eq = strmatch(streq_data[_i].a, streq_data[_i].b, FALSE);
+	ck_assert(eq == streq_data[_i].eq);
+	eq = strcasematch(streq_data[_i].a, streq_data[_i].b, FALSE);
+	ck_assert(eq == streq_data[_i].case_eq);
+}
+END_TEST
+
+START_TEST(test_strmatch_pfx)
+{
+	bool prefix;
+
+	prefix = strmatch(strpfx_data[_i].str, strpfx_data[_i].pfx, TRUE);
+	ck_assert(prefix == strpfx_data[_i].prefix);
+	prefix = strcasematch(strpfx_data[_i].str, strpfx_data[_i].pfx, TRUE);
 	ck_assert(prefix == strpfx_data[_i].case_prefix);
 }
 END_TEST
@@ -509,6 +871,40 @@ START_TEST(test_memeq_const)
 END_TEST
 
 /*******************************************************************************
+ * memcpy_cond
+ */
+
+#define MEMCPY_COND_DEF "abcdef"
+static struct {
+	char *a;
+	size_t n;
+	uint8_t cond;
+	char *res;
+} memcpy_cond_data[] = {
+	{NULL, 0, 0, NULL},
+	{NULL, 0, 1, NULL},
+	{"foobar", 6, 0, MEMCPY_COND_DEF},
+	{"foobar", 6, 1, "foobar"},
+	{"foobar", 3, 0, MEMCPY_COND_DEF},
+	{"foobar", 3, 1, "foodef"},
+	{"\0bar", 4, 0, MEMCPY_COND_DEF},
+	{"\0bar", 4, 1, "\0baref"},
+	/* unpredictable results if condition is not 0 or 1 */
+	{"foobar", 6, 5, "bkkfev"},
+};
+
+START_TEST(test_memcpy_cond)
+{
+	char buf[BUF_LEN] = MEMCPY_COND_DEF;
+
+	memcpy_cond(buf, memcpy_cond_data[_i].a, memcpy_cond_data[_i].n,
+				memcpy_cond_data[_i].cond);
+	ck_assert(memeq(buf, memcpy_cond_data[_i].res ?: MEMCPY_COND_DEF,
+					sizeof(MEMCPY_COND_DEF)));
+}
+END_TEST
+
+/*******************************************************************************
  * memstr
  */
 
@@ -555,6 +951,7 @@ END_TEST
 START_TEST(test_memwipe_null)
 {
 	memwipe(NULL, 16);
+	memwipe_free(NULL, 16);
 }
 END_TEST
 
@@ -602,6 +999,64 @@ START_TEST(test_memwipe_heap)
 	memwipe(buf, len);
 	ck_assert(test_wiped_memory(buf, len));
 	free(buf);
+
+	buf = malloc(len);
+	for (i = 0; i < len; i++)
+	{
+		buf[i] = i;
+	}
+	memwipe_free(buf, len);
+}
+END_TEST
+
+/*******************************************************************************
+ * strwipe
+ */
+
+START_TEST(test_strwipe_null)
+{
+	strwipe(NULL);
+	strwipe_free(NULL);
+}
+END_TEST
+
+START_TEST(test_strwipe_stack)
+{
+	char buf[64];
+	int i;
+
+	for (i = 0; i < sizeof(buf); i++)
+	{
+		buf[i] = i+1;
+	}
+	buf[sizeof(buf)-1] = 0;
+	strwipe(buf);
+	ck_assert(test_wiped_memory(buf, sizeof(buf)));
+}
+END_TEST
+
+START_TEST(test_strwipe_heap)
+{
+	size_t len = 64;
+	char *buf = malloc(len);
+	int i;
+
+	for (i = 0; i < len; i++)
+	{
+		buf[i] = i+1;
+	}
+	buf[len-1] = 0;
+	strwipe(buf);
+	ck_assert(test_wiped_memory(buf, len));
+	free(buf);
+
+	buf = malloc(len);
+	for (i = 0; i < len; i++)
+	{
+		buf[i] = i+1;
+	}
+	buf[len-1] = 0;
+	strwipe_free(buf);
 }
 END_TEST
 
@@ -1094,6 +1549,41 @@ START_TEST(test_mark_from_string)
 END_TEST
 
 /*******************************************************************************
+ * allocate_unique_marks
+ */
+
+static struct {
+	uint32_t in;
+	uint32_t out;
+	uint32_t exp_in;
+	uint32_t exp_out;
+} unique_mark_data[] = {
+	{0, 0, 0, 0 },
+	{42, 42, 42, 42 },
+	{42, 1337, 42, 1337 },
+	/* each call increases the internal counter by 1 or 2*/
+	{MARK_UNIQUE, 42, 1, 42 },
+	{42, MARK_UNIQUE, 42, 2 },
+	{MARK_UNIQUE_DIR, 42, 3, 42 },
+	{42, MARK_UNIQUE_DIR, 42, 4 },
+	{MARK_UNIQUE, MARK_UNIQUE, 5, 5 },
+	{MARK_UNIQUE_DIR, MARK_UNIQUE, 6, 7 },
+	{MARK_UNIQUE, MARK_UNIQUE_DIR, 8, 9 },
+	{MARK_UNIQUE_DIR, MARK_UNIQUE_DIR, 10, 11 },
+};
+
+START_TEST(test_allocate_unique_marks)
+{
+	uint32_t mark_in = unique_mark_data[_i].in,
+			 mark_out = unique_mark_data[_i].out;
+
+	allocate_unique_marks(&mark_in, &mark_out);
+	ck_assert_int_eq(mark_in, unique_mark_data[_i].exp_in);
+	ck_assert_int_eq(mark_out, unique_mark_data[_i].exp_out);
+}
+END_TEST
+
+/*******************************************************************************
  * if_id_from_string
  */
 
@@ -1197,11 +1687,6 @@ static struct {
 	{KEY_ECDSA,  384, { SIGN_ECDSA_WITH_SHA384_DER, SIGN_ECDSA_WITH_SHA512_DER,
 						SIGN_UNKNOWN }},
 	{KEY_ECDSA,  512, { SIGN_ECDSA_WITH_SHA512_DER, SIGN_UNKNOWN }},
-	{KEY_BLISS,  128, { SIGN_BLISS_WITH_SHA2_256, SIGN_BLISS_WITH_SHA2_384,
-						SIGN_BLISS_WITH_SHA2_512, SIGN_UNKNOWN }},
-	{KEY_BLISS,  192, { SIGN_BLISS_WITH_SHA2_384, SIGN_BLISS_WITH_SHA2_512,
-						SIGN_UNKNOWN }},
-	{KEY_BLISS,  256, { SIGN_BLISS_WITH_SHA2_512, SIGN_UNKNOWN }},
 };
 
 START_TEST(test_signature_schemes_for_key)
@@ -1248,7 +1733,19 @@ Suite *utils_suite_create()
 	tcase_add_test(tc, test_timeval_add_ms);
 	suite_add_tcase(s, tc);
 
-	tc = tcase_create("timespan_from_string");
+	tc = tcase_create("[u]int64_from_string");
+	tcase_add_loop_test(tc, test_uint64_from_string, 0, countof(ufs_data));
+	tcase_add_test(tc, test_uintx_from_string);
+	tcase_add_loop_test(tc, test_int64_from_string, 0, countof(ifs_data));
+	tcase_add_test(tc, test_intx_from_string);
+	suite_add_tcase(s, tc);
+
+	tc = tcase_create("base_from_string");
+	tcase_add_test(tc, test_base_from_string);
+	suite_add_tcase(s, tc);
+
+	tc = tcase_create("[uint64_]timespan_from_string");
+	tcase_add_loop_test(tc, test_uint64_timespan_from_string, 0, countof(ts64_data));
 	tcase_add_loop_test(tc, test_timespan_from_string, 0, countof(ts_data));
 	suite_add_tcase(s, tc);
 
@@ -1261,10 +1758,16 @@ Suite *utils_suite_create()
 	tcase_add_test(tc, test_round);
 	suite_add_tcase(s, tc);
 
+	tc = tcase_create("refcount");
+	tcase_add_test(tc, test_refs);
+	suite_add_tcase(s, tc);
+
 	tc = tcase_create("string helper");
 	tcase_add_loop_test(tc, test_streq, 0, countof(streq_data));
 	tcase_add_loop_test(tc, test_strneq, 0, countof(strneq_data));
 	tcase_add_loop_test(tc, test_strpfx, 0, countof(strpfx_data));
+	tcase_add_loop_test(tc, test_strmatch_eq, 0, countof(streq_data));
+	tcase_add_loop_test(tc, test_strmatch_pfx, 0, countof(strpfx_data));
 	suite_add_tcase(s, tc);
 
 	tc = tcase_create("malloc_align");
@@ -1281,6 +1784,10 @@ Suite *utils_suite_create()
 	tcase_add_loop_test(tc, test_memeq_const, 0, countof(memeq_data));
 	suite_add_tcase(s, tc);
 
+	tc = tcase_create("memcpy_cond");
+	tcase_add_loop_test(tc, test_memcpy_cond, 0, countof(memcpy_cond_data));
+	suite_add_tcase(s, tc);
+
 	tc = tcase_create("memstr");
 	tcase_add_loop_test(tc, test_memstr, 0, countof(memstr_data));
 	suite_add_tcase(s, tc);
@@ -1289,6 +1796,12 @@ Suite *utils_suite_create()
 	tcase_add_test(tc, test_memwipe_null);
 	tcase_add_test(tc, test_memwipe_stack);
 	tcase_add_test(tc, test_memwipe_heap);
+	suite_add_tcase(s, tc);
+
+	tc = tcase_create("strwipe");
+	tcase_add_test(tc, test_strwipe_null);
+	tcase_add_test(tc, test_strwipe_stack);
+	tcase_add_test(tc, test_strwipe_heap);
 	suite_add_tcase(s, tc);
 
 	tc = tcase_create("utils_memrchr");
@@ -1327,6 +1840,10 @@ Suite *utils_suite_create()
 
 	tc = tcase_create("mark_from_string");
 	tcase_add_loop_test(tc, test_mark_from_string, 0, countof(mark_data));
+	suite_add_tcase(s, tc);
+
+	tc = tcase_create("allocate_unique_marks");
+	tcase_add_loop_test(tc, test_allocate_unique_marks, 0, countof(unique_mark_data));
 	suite_add_tcase(s, tc);
 
 	tc = tcase_create("if_id_from_string");

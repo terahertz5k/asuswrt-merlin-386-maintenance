@@ -23,8 +23,9 @@
 
 #include "tkm.h"
 #include "tkm_nonceg.h"
-#include "tkm_diffie_hellman.h"
+#include "tkm_key_exchange.h"
 #include "tkm_kernel_ipsec.h"
+#include "tkm_keymat.h"
 
 /* declare test suite constructors */
 #define TEST_SUITE(x) test_suite_t* x();
@@ -75,11 +76,23 @@ static bool test_runner_init(bool init)
 		lib->plugins->add_static_features(lib->plugins, "tkm-tests", features,
 										  countof(features), TRUE, NULL, NULL);
 
-		lib->settings->set_int(lib->settings, "%s.dh_mapping.%d", 1,
+		lib->settings->set_int(lib->settings, "%s.ke_mapping.%d", 1,
 							   lib->ns, MODP_3072_BIT);
-		lib->settings->set_int(lib->settings, "%s.dh_mapping.%d", 2,
+		lib->settings->set_int(lib->settings, "%s.ke_mapping.%d", 2,
 							   lib->ns, MODP_4096_BIT);
-		register_dh_mapping();
+		lib->settings->set_str(lib->settings, "%s.proposal_mapping.ike.%d",
+							   "aes256-sha512-prfsha512", lib->ns, 1);
+		lib->settings->set_str(lib->settings, "%s.proposal_mapping.esp.%d",
+							   "aes256-sha512-esn-noesn", lib->ns, 1);
+		lib->settings->set_int(lib->settings, "%s.sig_mapping.%N", 1,
+							   lib->ns, signature_scheme_names,
+							   SIGN_RSA_EMSA_PKCS1_SHA1);
+		lib->settings->set_int(lib->settings, "%s.sig_mapping.%N", 2,
+							   lib->ns, signature_scheme_names,
+							   SIGN_RSA_EMSA_PKCS1_SHA2_256);
+		register_proposal_mapping();
+		register_sig_mapping();
+		register_ke_mapping();
 
 		plugin_loader_add_plugindirs(BUILDDIR "/src/libstrongswan/plugins",
 									 PLUGINS);
@@ -100,7 +113,9 @@ static bool test_runner_init(bool init)
 		result = FALSE;
 	}
 
-	destroy_dh_mapping();
+	destroy_proposal_mapping();
+	destroy_sig_mapping();
+	destroy_ke_mapping();
 	libcharon_deinit();
 	return result;
 }

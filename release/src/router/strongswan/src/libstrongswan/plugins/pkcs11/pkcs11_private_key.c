@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2011-2016 Tobias Brunner
  * Copyright (C) 2010 Martin Willi
+ * Copyright (C) 2024 Andreas Steffen
  *
  * Copyright (C) secunet Security Networks AG
  *
@@ -44,6 +45,7 @@
 
 #include <utils/debug.h>
 #include <asn1/asn1.h>
+#include <credentials/keys/signature_params.h>
 
 typedef struct private_pkcs11_private_key_t private_pkcs11_private_key_t;
 
@@ -144,6 +146,7 @@ static bool is_mechanism_supported(pkcs11_library_t *p11, CK_SLOT_ID slot,
 CK_MECHANISM_PTR pkcs11_signature_scheme_to_mech(pkcs11_library_t *p11,
 												 CK_SLOT_ID slot,
 												 signature_scheme_t scheme,
+												 void *params,
 												 key_type_t type, size_t keylen,
 												 hash_algorithm_t *hash)
 {
@@ -174,6 +177,8 @@ CK_MECHANISM_PTR pkcs11_signature_scheme_to_mech(pkcs11_library_t *p11,
 		 KEY_RSA, 0,										  HASH_SHA1},
 		{SIGN_RSA_EMSA_PKCS1_MD5,		{CKM_MD5_RSA_PKCS,		NULL, 0},
 		 KEY_RSA, 0,									   HASH_UNKNOWN},
+		{SIGN_RSA_EMSA_PSS,				{CKM_RSA_PKCS_PSS,      NULL, 0},
+		 KEY_RSA, 0,									   HASH_UNKNOWN},
 		{SIGN_ECDSA_WITH_NULL,			{CKM_ECDSA,				NULL, 0},
 		 KEY_ECDSA, 0,									   HASH_UNKNOWN},
 		{SIGN_ECDSA_WITH_SHA1_DER,		{CKM_ECDSA_SHA1,		NULL, 0},
@@ -190,7 +195,18 @@ CK_MECHANISM_PTR pkcs11_signature_scheme_to_mech(pkcs11_library_t *p11,
 		 KEY_ECDSA, 384,									HASH_SHA384},
 		{SIGN_ECDSA_521,				{CKM_ECDSA,				NULL, 0},
 		 KEY_ECDSA, 521,									HASH_SHA512},
+		{SIGN_ML_DSA_44,				{CKM_ML_DSA,			NULL, 0},
+		 KEY_ML_DSA_44, 0,								   HASH_UNKNOWN},
+		{SIGN_ML_DSA_65,				{CKM_ML_DSA,			NULL, 0},
+		 KEY_ML_DSA_65, 0,								   HASH_UNKNOWN},
+		{SIGN_ML_DSA_87,				{CKM_ML_DSA,			NULL, 0},
+		 KEY_ML_DSA_87, 0,								   HASH_UNKNOWN},
 	};
+
+	CK_MECHANISM_PTR mechanism;
+	CK_RSA_PKCS_PSS_PARAMS *rsa_pkcs_pss_params;
+	rsa_pss_params_t *rsa_pss_params;
+	hash_algorithm_t hash_alg = HASH_UNKNOWN;
 	int i;
 
 	for (i = 0; i < countof(mappings); i++)
@@ -204,11 +220,175 @@ CK_MECHANISM_PTR pkcs11_signature_scheme_to_mech(pkcs11_library_t *p11,
 			{
 				continue;
 			}
+			mechanism = malloc_thing(CK_MECHANISM);
+			*mechanism = mappings[i].mechanism;
+
+			if (scheme == SIGN_RSA_EMSA_PSS)
+			{
+				rsa_pss_params = (rsa_pss_params_t*)params;
+				INIT(rsa_pkcs_pss_params,
+					.sLen = rsa_pss_params->salt_len
+				);
+
+				if (lib->settings->get_bool(lib->settings,
+						"%s.plugins.pkcs11.use_rsa_pss_hashers", FALSE, lib->ns))
+				{
+					switch (rsa_pss_params->hash)
+					{
+						case HASH_SHA256:
+							mechanism->mechanism = CKM_SHA256_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA384:
+							mechanism->mechanism = CKM_SHA384_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA512:
+							mechanism->mechanism =  CKM_SHA512_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA224:
+							mechanism->mechanism =  CKM_SHA224_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA1:
+							mechanism->mechanism =  CKM_SHA1_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA3_256:
+							mechanism->mechanism =  CKM_SHA3_256_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA3_384:
+							mechanism->mechanism =  CKM_SHA3_384_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA3_512:
+							mechanism->mechanism =  CKM_SHA3_512_RSA_PKCS_PSS;
+							break;
+						case HASH_SHA3_224:
+							mechanism->mechanism =  CKM_SHA3_224_RSA_PKCS_PSS;
+							break;
+						default:
+							free(rsa_pkcs_pss_params);
+							free(mechanism);
+							return NULL;
+					}
+					if (!is_mechanism_supported(p11, slot, mechanism))
+					{
+						/* revert to external hashing */
+						mechanism->mechanism =  CKM_RSA_PKCS_PSS;
+						hash_alg = rsa_pss_params->hash;
+					}
+				}
+				else
+				{
+					/* use external hashing */
+					hash_alg = rsa_pss_params->hash;
+				}
+				switch (rsa_pss_params->hash)
+				{
+					case HASH_SHA256:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA256;
+						break;
+					case HASH_SHA384:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA384;
+						break;
+					case HASH_SHA512:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA512;
+						break;
+					case HASH_SHA224:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA224;
+						break;
+					case HASH_SHA1:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA_1;
+						break;
+					case HASH_SHA3_256:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA3_256;
+						break;
+					case HASH_SHA3_384:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA3_384;
+						break;
+					case HASH_SHA3_512:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA3_512;
+						break;
+					case HASH_SHA3_224:
+						rsa_pkcs_pss_params->hashAlg = CKM_SHA3_224;
+						break;
+					default:
+						free(rsa_pkcs_pss_params);
+						free(mechanism);
+						return NULL;
+				}
+				switch (rsa_pss_params->mgf1_hash)
+				{
+					case HASH_SHA256:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA256;
+						break;
+					case HASH_SHA384:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA384;
+						break;
+					case HASH_SHA512:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA512;
+						break;
+					case HASH_SHA224:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA224;
+						break;
+					case HASH_SHA1:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA1;
+						break;
+					case HASH_SHA3_256:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA3_256;
+						break;
+					case HASH_SHA3_384:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA3_384;
+						break;
+					case HASH_SHA3_512:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA3_512;
+						break;
+					case HASH_SHA3_224:
+						rsa_pkcs_pss_params->mgf = CKG_MGF1_SHA3_224;
+						break;
+					default:
+						free(rsa_pkcs_pss_params);
+						free(mechanism);
+						return NULL;
+				}
+				mechanism->pParameter = rsa_pkcs_pss_params;
+				mechanism->ulParameterLen = sizeof(CK_RSA_PKCS_PSS_PARAMS);
+			}
+			else if (scheme == SIGN_ML_DSA_44 ||
+					 scheme == SIGN_ML_DSA_65 ||
+					 scheme == SIGN_ML_DSA_87)
+			{
+				pqc_params_t pqc_params;
+				CK_SIGN_ADDITIONAL_CONTEXT *ctx_params;
+
+				if (!pqc_params_create(params, &pqc_params))
+				{
+					free(mechanism);
+					return NULL;
+				}
+				INIT_EXTRA(ctx_params, pqc_params.ctx.len,
+					.hedgeVariant = CKH_HEDGE_REQUIRED,
+					.ulContextLen = pqc_params.ctx.len,
+				);
+				if (pqc_params.deterministic)
+				{
+					ctx_params->hedgeVariant = CKH_DETERMINISTIC_REQUIRED;
+				}
+				if (pqc_params.ctx.len)
+				{
+					ctx_params->pContext = (CK_BYTE_PTR)(ctx_params + 1);
+					memcpy(ctx_params->pContext, pqc_params.ctx.ptr,
+						   pqc_params.ctx.len);
+				}
+				pqc_params_free(&pqc_params);
+				mechanism->pParameter = ctx_params;
+				mechanism->ulParameterLen = sizeof(CK_SIGN_ADDITIONAL_CONTEXT);
+			}
+			else
+			{
+				hash_alg = mappings[i].hash;
+			}
 			if (hash)
 			{
-				*hash = mappings[i].hash;
+				*hash = hash_alg;
 			}
-			return &mappings[i].mechanism;
+			return mechanism;
 		}
 	}
 	return NULL;
@@ -281,15 +461,16 @@ METHOD(private_key_t, sign, bool,
 {
 	CK_MECHANISM_PTR mechanism;
 	CK_SESSION_HANDLE session;
-	CK_BYTE_PTR buf;
-	CK_ULONG len;
+	CK_BYTE_PTR buf = NULL;
+	CK_ULONG len = 0;
 	CK_RV rv;
 	hash_algorithm_t hash_alg;
 	chunk_t hash = chunk_empty;
+	bool success = FALSE;
 
 	mechanism = pkcs11_signature_scheme_to_mech(this->lib, this->slot, scheme,
-												this->type, get_keysize(this),
-												&hash_alg);
+												params, this->type,
+												get_keysize(this), &hash_alg);
 	if (!mechanism)
 	{
 		DBG1(DBG_LIB, "signature scheme %N not supported",
@@ -301,19 +482,19 @@ METHOD(private_key_t, sign, bool,
 	if (rv != CKR_OK)
 	{
 		DBG1(DBG_CFG, "opening PKCS#11 session failed: %N", ck_rv_names, rv);
-		return FALSE;
+		goto end;
 	}
 	rv = this->lib->f->C_SignInit(session, mechanism, this->object);
 	if (this->reauth && !reauth(this, session))
 	{
 		this->lib->f->C_CloseSession(session);
-		return FALSE;
+		goto end;
 	}
 	if (rv != CKR_OK)
 	{
 		this->lib->f->C_CloseSession(session);
 		DBG1(DBG_LIB, "C_SignInit() failed: %N", ck_rv_names, rv);
-		return FALSE;
+		goto end;
 	}
 	if (hash_alg != HASH_UNKNOWN)
 	{
@@ -324,7 +505,7 @@ METHOD(private_key_t, sign, bool,
 		{
 			DESTROY_IF(hasher);
 			this->lib->f->C_CloseSession(session);
-			return FALSE;
+			goto end;
 		}
 		hasher->destroy(hasher);
 		switch (scheme)
@@ -344,20 +525,19 @@ METHOD(private_key_t, sign, bool,
 		}
 		data = hash;
 	}
-	len = (get_keysize(this) + 7) / 8;
-	if (this->type == KEY_ECDSA)
-	{	/* signature is twice the length of the base point order */
-		len *= 2;
+	rv = this->lib->f->C_Sign(session, data.ptr, data.len, NULL, &len);
+	if (rv == CKR_OK)
+	{
+		buf = malloc(len);
+		rv = this->lib->f->C_Sign(session, data.ptr, data.len, buf, &len);
 	}
-	buf = malloc(len);
-	rv = this->lib->f->C_Sign(session, data.ptr, data.len, buf, &len);
 	this->lib->f->C_CloseSession(session);
 	chunk_free(&hash);
 	if (rv != CKR_OK)
 	{
 		DBG1(DBG_LIB, "C_Sign() failed: %N", ck_rv_names, rv);
 		free(buf);
-		return FALSE;
+		goto end;
 	}
 	switch (scheme)
 	{
@@ -365,24 +545,22 @@ METHOD(private_key_t, sign, bool,
 		case SIGN_ECDSA_WITH_SHA256_DER:
 		case SIGN_ECDSA_WITH_SHA384_DER:
 		case SIGN_ECDSA_WITH_SHA512_DER:
-		{
-			chunk_t r, s;
-
-			/* return an ASN.1 encoded sequence of integers r and s, removing
-			 * any zero-padding */
 			len /= 2;
-			r = chunk_skip_zero(chunk_create(buf, len));
-			s = chunk_skip_zero(chunk_create(buf+len, len));
 			*signature = asn1_wrap(ASN1_SEQUENCE, "mm",
-								   asn1_integer("c", r), asn1_integer("c", s));
+								asn1_integer("c", chunk_create(buf, len)),
+								asn1_integer("c", chunk_create(buf+len, len)));
 			free(buf);
 			break;
-		}
 		default:
 			*signature = chunk_create(buf, len);
 			break;
 	}
-	return TRUE;
+	success = TRUE;
+
+end:
+	free(mechanism->pParameter);
+	free(mechanism);
+	return success;
 }
 
 METHOD(private_key_t, decrypt, bool,
@@ -696,45 +874,67 @@ static bool find_key(private_pkcs11_private_key_t *this, chunk_t keyid)
 	CK_OBJECT_HANDLE object;
 	CK_KEY_TYPE type;
 	CK_BBOOL reauth = FALSE;
+	CK_ULONG param_set = 0;
 	CK_ATTRIBUTE attr[] = {
 		{CKA_KEY_TYPE, &type, sizeof(type)},
+		{CKA_PARAMETER_SET, &param_set, sizeof(param_set)},
 		{CKA_ALWAYS_AUTHENTICATE, &reauth, sizeof(reauth)},
 	};
 	enumerator_t *enumerator;
 	int count = countof(attr);
-	bool found = FALSE;
 
 	/* do not use CKA_ALWAYS_AUTHENTICATE if not supported */
 	if (!(this->lib->get_features(this->lib) & PKCS11_ALWAYS_AUTH_KEYS))
 	{
+		attr[2].ulValueLen = CK_UNAVAILABLE_INFORMATION;
 		count--;
 	}
+
 	enumerator = this->lib->create_object_enumerator(this->lib,
 							this->session, tmpl, countof(tmpl), attr, count);
 	if (enumerator->enumerate(enumerator, &object) &&
 		attr[0].ulValueLen != CK_UNAVAILABLE_INFORMATION)
 	{
-		this->type = KEY_RSA;
 		switch (type)
 		{
+			case CKK_RSA:
+				this->type = KEY_RSA;
+				break;
 			case CKK_ECDSA:
 				this->type = KEY_ECDSA;
-				/* fall-through */
-			case CKK_RSA:
+				break;
+			case CKK_ML_DSA:
 				if (attr[1].ulValueLen != CK_UNAVAILABLE_INFORMATION)
 				{
-					this->reauth = reauth;
+					switch (param_set)
+					{
+						case CKP_ML_DSA_44:
+							this->type = KEY_ML_DSA_44;
+							break;
+						case CKP_ML_DSA_65:
+							this->type = KEY_ML_DSA_65;
+							break;
+						case CKP_ML_DSA_87:
+							this->type = KEY_ML_DSA_87;
+							break;
+					}
 				}
-				this->object = object;
-				found = TRUE;
 				break;
 			default:
 				DBG1(DBG_CFG, "PKCS#11 key type %d not supported", type);
 				break;
 		}
+		if (this->type != KEY_ANY)
+		{
+			if (attr[2].ulValueLen != CK_UNAVAILABLE_INFORMATION)
+			{
+				this->reauth = reauth;
+			}
+			this->object = object;
+		}
 	}
 	enumerator->destroy(enumerator);
-	return found;
+	return this->type != KEY_ANY;
 }
 
 /**

@@ -40,7 +40,7 @@ networking/streams/stream_tcp.c networking/streams/stream_service_tcp.c \
 pen/pen.c plugins/plugin_loader.c plugins/plugin_feature.c processing/jobs/job.c \
 processing/jobs/callback_job.c processing/processor.c processing/scheduler.c \
 processing/watcher.c resolver/resolver_manager.c resolver/rr_set.c \
-selectors/sec_label.c selectors/traffic_selector.c \
+selectors/sec_label.c selectors/traffic_selector.c selectors/traffic_selector_list.c \
 settings/settings.c settings/settings_types.c \
 settings/settings_parser.y settings/settings_lexer.l utils/cpu_feature.c \
 utils/utils.c utils/chunk.c utils/debug.c utils/enum.c utils/identification.c \
@@ -60,6 +60,12 @@ if !USE_WINDOWS
     threading/semaphore.c \
     networking/streams/stream_unix.c \
     networking/streams/stream_service_unix.c
+endif
+
+if USE_VM_SOCKETS
+  libstrongswan_la_SOURCES += \
+    networking/streams/stream_vsock.c \
+    networking/streams/stream_service_vsock.c
 endif
 
 # private header files
@@ -97,7 +103,7 @@ credentials/certificates/ocsp_response.h \
 credentials/certificates/pgp_certificate.h \
 credentials/certificates/certificate_printer.h \
 credentials/containers/container.h credentials/containers/pkcs7.h \
-credentials/containers/pkcs12.h \
+credentials/containers/pkcs12.h credentials/containers/pem.h \
 credentials/credential_manager.h credentials/ocsp_responders.h \
 credentials/ocsp_responder.h \
 credentials/sets/auth_cfg_wrapper.h credentials/sets/ocsp_response_wrapper.h \
@@ -105,7 +111,8 @@ credentials/sets/cert_cache.h credentials/sets/mem_cred.h \
 credentials/sets/callback_cred.h credentials/auth_cfg.h \
 credentials/credential_set.h credentials/cert_validator.h \
 database/database.h database/database_factory.h fetcher/fetcher.h \
-fetcher/fetcher_manager.h eap/eap.h pen/pen.h ipsec/ipsec_types.h \
+fetcher/fetch_policy.h fetcher/fetcher_manager.h \
+eap/eap.h pen/pen.h ipsec/ipsec_types.h \
 metadata/metadata.h metadata/metadata_factory.h metadata/metadata_int.h \
 metadata/metadata_set.h \
 networking/host.h networking/host_resolver.h networking/packet.h \
@@ -119,7 +126,7 @@ resolver/rr.h resolver/resolver_manager.h \
 plugins/plugin_loader.h plugins/plugin.h plugins/plugin_feature.h \
 processing/jobs/job.h processing/jobs/callback_job.h processing/processor.h \
 processing/scheduler.h processing/watcher.h \
-selectors/sec_label.h selectors/traffic_selector.h \
+selectors/sec_label.h selectors/traffic_selector.h selectors/traffic_selector_list.h \
 settings/settings.h settings/settings_parser.h threading/thread_value.h \
 threading/thread.h threading/windows/thread.h \
 threading/mutex.h threading/condvar.h threading/spinlock.h threading/semaphore.h \
@@ -132,7 +139,13 @@ utils/parser_helper.h utils/test.h utils/integrity_checker.h utils/process.h \
 utils/utils/strerror.h utils/compat/windows.h utils/compat/apple.h utils/compat/android.h \
 utils/utils/atomics.h utils/utils/types.h utils/utils/byteorder.h \
 utils/utils/string.h utils/utils/memory.h utils/utils/tty.h utils/utils/path.h \
-utils/utils/status.h utils/utils/object.h utils/utils/time.h utils/utils/align.h
+utils/utils/status.h utils/utils/object.h utils/utils/time.h utils/utils/align.h \
+utils/utils/constant_time.h
+if USE_VM_SOCKETS
+  nobase_strongswan_include_HEADERS += \
+    networking/streams/stream_vsock.h \
+    networking/streams/stream_service_vsock.h
+endif
 endif
 
 library.lo :	$(top_builddir)/config.status
@@ -270,22 +283,8 @@ else
 SUBDIRS = .
 endif
 
-# build libnttfft used by some plugins
-######################################
-
-if USE_LIBNTTFFT
-  SUBDIRS += math/libnttfft
-endif
-
 # build plugins with their own Makefile
 #######################################
-
-if USE_AF_ALG
-  SUBDIRS += plugins/af_alg
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/af_alg/libstrongswan-af-alg.la
-endif
-endif
 
 if USE_AES
   SUBDIRS += plugins/aes
@@ -298,13 +297,6 @@ if USE_DES
   SUBDIRS += plugins/des
 if MONOLITHIC
   libstrongswan_la_LIBADD += plugins/des/libstrongswan-des.la
-endif
-endif
-
-if USE_BLOWFISH
-  SUBDIRS += plugins/blowfish
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/blowfish/libstrongswan-blowfish.la
 endif
 endif
 
@@ -546,13 +538,6 @@ if MONOLITHIC
 endif
 endif
 
-if USE_SOUP
-  SUBDIRS += plugins/soup
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/soup/libstrongswan-soup.la
-endif
-endif
-
 if USE_LDAP
   SUBDIRS += plugins/ldap
 if MONOLITHIC
@@ -574,13 +559,6 @@ if MONOLITHIC
 endif
 endif
 
-if USE_PADLOCK
-  SUBDIRS += plugins/padlock
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/padlock/libstrongswan-padlock.la
-endif
-endif
-
 if USE_OPENSSL
   SUBDIRS += plugins/openssl
 if MONOLITHIC
@@ -592,13 +570,6 @@ if USE_WOLFSSL
   SUBDIRS += plugins/wolfssl
 if MONOLITHIC
   libstrongswan_la_LIBADD += plugins/wolfssl/libstrongswan-wolfssl.la
-endif
-endif
-
-if USE_GCRYPT
-  SUBDIRS += plugins/gcrypt
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/gcrypt/libstrongswan-gcrypt.la
 endif
 endif
 
@@ -620,13 +591,6 @@ if USE_AGENT
   SUBDIRS += plugins/agent
 if MONOLITHIC
   libstrongswan_la_LIBADD += plugins/agent/libstrongswan-agent.la
-endif
-endif
-
-if USE_KEYCHAIN
-  SUBDIRS += plugins/keychain
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/keychain/libstrongswan-keychain.la
 endif
 endif
 
@@ -672,31 +636,24 @@ if MONOLITHIC
 endif
 endif
 
-if USE_NTRU
-  SUBDIRS += plugins/ntru
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/ntru/libstrongswan-ntru.la
-endif
-endif
-
-if USE_BLISS
-  SUBDIRS += plugins/bliss
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/bliss/libstrongswan-bliss.la
-endif
-endif
-
-if USE_NEWHOPE
-  SUBDIRS += plugins/newhope
-if MONOLITHIC
-  libstrongswan_la_LIBADD += plugins/newhope/libstrongswan-newhope.la
-endif
-endif
-
 if USE_DRBG
   SUBDIRS += plugins/drbg
 if MONOLITHIC
   libstrongswan_la_LIBADD += plugins/drbg/libstrongswan-drbg.la
+endif
+endif
+
+if USE_ML
+  SUBDIRS += plugins/ml
+if MONOLITHIC
+  libstrongswan_la_LIBADD += plugins/ml/libstrongswan-ml.la
+endif
+endif
+
+if USE_COMPSIGS
+  SUBDIRS += plugins/compsigs
+if MONOLITHIC
+  libstrongswan_la_LIBADD += plugins/compsigs/libstrongswan-compsigs.la
 endif
 endif
 
@@ -716,14 +673,3 @@ endif
 
 SUBDIRS += tests
 
-if USE_LIBNTTFFT
-  SUBDIRS += math/libnttfft/tests
-endif
-
-if USE_BLISS
-  SUBDIRS += plugins/bliss/tests
-endif
-
-if USE_NEWHOPE
-  SUBDIRS += plugins/newhope/tests
-endif

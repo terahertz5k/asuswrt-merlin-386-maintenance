@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2006-2018 Tobias Brunner
+ * Copyright (C) 2006-2020 Tobias Brunner
  * Copyright (C) 2005-2010 Martin Willi
  * Copyright (C) 2006 Daniel Roethlisberger
  * Copyright (C) 2005 Jan Hutter
@@ -69,6 +69,11 @@
 #define MAX_NAT_D_PAYLOADS 10
 
 /**
+ * Max number of unknown payloads per message
+ */
+#define MAX_UNKNOWN_PAYLOADS 5
+
+/**
  * A payload rule defines the rules for a payload
  * in a specific message rule. It defines if and how
  * many times a payload must/can occur in a message
@@ -129,6 +134,7 @@ static payload_rule_t ike_sa_init_i_rules[] = {
 	{PLV2_KEY_EXCHANGE,				1,	1,						FALSE,	FALSE},
 	{PLV2_NONCE,					1,	1,						FALSE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 };
 
 /**
@@ -157,6 +163,7 @@ static payload_rule_t ike_sa_init_r_rules[] = {
 	{PLV2_NONCE,					1,	1,						FALSE,	FALSE},
 	{PLV2_CERTREQ,					0,	MAX_CERTREQ_PAYLOADS,	FALSE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 };
 
 /**
@@ -199,6 +206,7 @@ static payload_rule_t ike_auth_i_rules[] = {
 #endif /* ME */
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -247,6 +255,7 @@ static payload_rule_t ike_auth_r_rules[] = {
 	{PLV2_TS_RESPONDER,				0,	1,						TRUE,	FALSE},
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -286,6 +295,7 @@ static payload_rule_t informational_i_rules[] = {
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_DELETE,					0,	MAX_DELETE_PAYLOADS,	TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -313,6 +323,7 @@ static payload_rule_t informational_r_rules[] = {
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_DELETE,					0,	MAX_DELETE_PAYLOADS,	TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -344,6 +355,7 @@ static payload_rule_t create_child_sa_i_rules[] = {
 	{PLV2_TS_RESPONDER,				0,	1,						TRUE,	FALSE},
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -379,6 +391,7 @@ static payload_rule_t create_child_sa_r_rules[] = {
 	{PLV2_TS_RESPONDER,				0,	1,						TRUE,	FALSE},
 	{PLV2_CONFIGURATION,			0,	1,						TRUE,	FALSE},
 	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -400,6 +413,90 @@ static payload_order_t create_child_sa_r_order[] = {
 	{PLV2_FRAGMENT,					0},
 };
 
+/**
+ * Message rule for IKE_INTERMEDIATE from initiator.
+ */
+static payload_rule_t ike_intermediate_i_rules[] = {
+/*	payload type					min	max						encr	suff */
+	{PLV2_FRAGMENT,					0,	1,						TRUE,	TRUE},
+	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	FALSE},
+	{PLV2_KEY_EXCHANGE,				0,	1,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
+};
+
+/**
+ * payload order for IKE_INTERMEDIATE initiator
+ */
+static payload_order_t ike_intermediate_i_order[] = {
+/*	payload type					notify type */
+	{PLV2_KEY_EXCHANGE,				0},
+	{PLV2_NOTIFY,					0},
+	{PLV2_FRAGMENT,					0},
+};
+
+/**
+ * Message rule for IKE_INTERMEDIATE from responder.
+ */
+static payload_rule_t ike_intermediate_r_rules[] = {
+/*	payload type					min	max						encr	suff */
+	{PLV2_FRAGMENT,					0,	1,						TRUE,	TRUE},
+	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	TRUE},
+	{PLV2_KEY_EXCHANGE,				0,	1,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
+};
+
+/**
+ * payload order for IKE_INTERMEDIATE responder
+ */
+static payload_order_t ike_intermediate_r_order[] = {
+/*	payload type					notify type */
+	{PLV2_KEY_EXCHANGE,				0},
+	{PLV2_NOTIFY,					0},
+	{PLV2_FRAGMENT,					0},
+};
+
+/**
+ * Message rule for IKE_FOLLOWUP_KE from initiator.
+ */
+static payload_rule_t ike_followup_ke_i_rules[] = {
+/*	payload type					min	max						encr	suff */
+	{PLV2_FRAGMENT,					0,	1,						TRUE,	TRUE},
+	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	FALSE},
+	{PLV2_KEY_EXCHANGE,				1,	1,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
+};
+
+/**
+ * payload order for IKE_FOLLOWUP_KE initiator
+ */
+static payload_order_t ike_followup_ke_i_order[] = {
+/*	payload type					notify type */
+	{PLV2_KEY_EXCHANGE,				0},
+	{PLV2_NOTIFY,					0},
+	{PLV2_FRAGMENT,					0},
+};
+
+/**
+ * Message rule for IKE_FOLLOWUP_KE from responder.
+ */
+static payload_rule_t ike_followup_ke_r_rules[] = {
+/*	payload type					min	max						encr	suff */
+	{PLV2_FRAGMENT,					0,	1,						TRUE,	TRUE},
+	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	TRUE},
+	{PLV2_KEY_EXCHANGE,				1,	1,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
+};
+
+/**
+ * payload order for IKE_FOLLOWUP_KE responder
+ */
+static payload_order_t ike_followup_ke_r_order[] = {
+/*	payload type					notify type */
+	{PLV2_KEY_EXCHANGE,				0},
+	{PLV2_NOTIFY,					0},
+	{PLV2_FRAGMENT,					0},
+};
+
 #ifdef ME
 /**
  * Message rule for ME_CONNECT from initiator.
@@ -408,7 +505,8 @@ static payload_rule_t me_connect_i_rules[] = {
 /*	payload type					min	max						encr	suff */
 	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	TRUE},
 	{PLV2_ID_PEER,					1,	1,						TRUE,	FALSE},
-	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE}
+	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -427,7 +525,8 @@ static payload_order_t me_connect_i_order[] = {
 static payload_rule_t me_connect_r_rules[] = {
 /*	payload type					min	max						encr	suff */
 	{PLV2_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	TRUE},
-	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE}
+	{PLV2_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 };
 
 /**
@@ -454,6 +553,7 @@ static payload_rule_t id_prot_i_rules[] = {
 	{PLV1_CERTREQ,					0,	MAX_CERTREQ_PAYLOADS,	FALSE,	FALSE},
 	{PLV1_NAT_D,					0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
 	{PLV1_NAT_D_DRAFT_00_03,		0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_ID,						0,	1,						TRUE,	FALSE},
 	{PLV1_CERTIFICATE,				0,	MAX_CERT_PAYLOADS,		TRUE,	FALSE},
 	{PLV1_SIGNATURE,				0,	1,						TRUE,	FALSE},
@@ -494,6 +594,7 @@ static payload_rule_t id_prot_r_rules[] = {
 	{PLV1_CERTREQ,					0,	MAX_CERTREQ_PAYLOADS,	FALSE,	FALSE},
 	{PLV1_NAT_D,					0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
 	{PLV1_NAT_D_DRAFT_00_03,		0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_ID,						0,	1,						TRUE,	FALSE},
 	{PLV1_CERTIFICATE,				0,	MAX_CERT_PAYLOADS,		TRUE,	FALSE},
 	{PLV1_SIGNATURE,				0,	1,						TRUE,	FALSE},
@@ -535,6 +636,7 @@ static payload_rule_t aggressive_i_rules[] = {
 	{PLV1_NAT_D,					0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
 	{PLV1_NAT_D_DRAFT_00_03,		0,	MAX_NAT_D_PAYLOADS,		FALSE,	FALSE},
 	{PLV1_ID,						0,	1,						FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_CERTIFICATE,				0,	MAX_CERT_PAYLOADS,		TRUE,	FALSE},
 	{PLV1_SIGNATURE,				0,	1,						TRUE,	FALSE},
 	{PLV1_HASH,						0,	1,						TRUE,	FALSE},
@@ -578,6 +680,7 @@ static payload_rule_t aggressive_r_rules[] = {
 	{PLV1_CERTIFICATE,				0,	MAX_CERT_PAYLOADS,		FALSE,	FALSE},
 	{PLV1_SIGNATURE,				0,	1,						FALSE,	FALSE},
 	{PLV1_HASH,						0,	1,						FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_FRAGMENT,					0,	1,						FALSE,	TRUE},
 };
 
@@ -607,6 +710,7 @@ static payload_order_t aggressive_r_order[] = {
 static payload_rule_t informational_i_rules_v1[] = {
 /*	payload type					min	max						encr	suff */
 	{PLV1_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	FALSE},
 	{PLV1_DELETE,					0,	MAX_DELETE_PAYLOADS,	TRUE,	FALSE},
 	{PLV1_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
@@ -628,6 +732,7 @@ static payload_order_t informational_i_order_v1[] = {
 static payload_rule_t informational_r_rules_v1[] = {
 /*	payload type					min	max						encr	suff */
 	{PLV1_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 	{PLV1_NOTIFY,					0,	MAX_NOTIFY_PAYLOADS,	TRUE,	FALSE},
 	{PLV1_DELETE,					0,	MAX_DELETE_PAYLOADS,	TRUE,	FALSE},
 	{PLV1_VENDOR_ID,				0,	MAX_VID_PAYLOADS,		TRUE,	FALSE},
@@ -657,6 +762,7 @@ static payload_rule_t quick_mode_i_rules[] = {
 	{PLV1_ID,						0,	2,						TRUE,	FALSE},
 	{PLV1_NAT_OA,					0,	2,						TRUE,	FALSE},
 	{PLV1_NAT_OA_DRAFT_00_03,		0,	2,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 	{PLV1_FRAGMENT,					0,	1,						FALSE,	TRUE},
 };
 
@@ -691,6 +797,7 @@ static payload_rule_t quick_mode_r_rules[] = {
 	{PLV1_ID,						0,	2,						TRUE,	FALSE},
 	{PLV1_NAT_OA,					0,	2,						TRUE,	FALSE},
 	{PLV1_NAT_OA_DRAFT_00_03,		0,	2,						TRUE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   TRUE,   FALSE},
 	{PLV1_FRAGMENT,					0,	1,						FALSE,	TRUE},
 };
 
@@ -716,8 +823,9 @@ static payload_order_t quick_mode_r_order[] = {
  */
 static payload_rule_t transaction_payload_rules_v1[] = {
 /*	payload type					min	max	encr	suff */
-	{PLV1_HASH,						0,	1,	TRUE,	FALSE},
-	{PLV1_CONFIGURATION,			1,	1,	FALSE,	FALSE},
+	{PLV1_HASH,						0,	1,						TRUE,	FALSE},
+	{PLV1_CONFIGURATION,			1,	1,						FALSE,	FALSE},
+	{PL_UNKNOWN,					0,  MAX_UNKNOWN_PAYLOADS,   FALSE,  FALSE},
 };
 
 /**
@@ -766,6 +874,22 @@ static message_rule_t message_rules[] = {
 	{CREATE_CHILD_SA,	FALSE,	TRUE,
 		countof(create_child_sa_r_rules), create_child_sa_r_rules,
 		countof(create_child_sa_r_order), create_child_sa_r_order,
+	},
+	{IKE_INTERMEDIATE,	TRUE,	TRUE,
+		countof(ike_intermediate_i_rules), ike_intermediate_i_rules,
+		countof(ike_intermediate_i_order), ike_intermediate_i_order,
+	},
+	{IKE_INTERMEDIATE,			FALSE,	TRUE,
+		countof(ike_intermediate_r_rules), ike_intermediate_r_rules,
+		countof(ike_intermediate_r_order), ike_intermediate_r_order,
+	},
+	{IKE_FOLLOWUP_KE,	TRUE,	TRUE,
+		countof(ike_followup_ke_i_rules), ike_followup_ke_i_rules,
+		countof(ike_followup_ke_i_order), ike_followup_ke_i_order,
+	},
+	{IKE_FOLLOWUP_KE,	FALSE,	TRUE,
+		countof(ike_followup_ke_r_rules), ike_followup_ke_r_rules,
+		countof(ike_followup_ke_r_order), ike_followup_ke_r_order,
 	},
 #ifdef ME
 	{ME_CONNECT,		TRUE,	TRUE,
@@ -1302,7 +1426,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 						   payload->get_type(payload));
 		if (written >= len || written < 0)
 		{
-			return buf;
+			goto err;
 		}
 		pos += written;
 		len -= written;
@@ -1328,7 +1452,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 			}
 			if (written >= len || written < 0)
 			{
-				return buf;
+				goto err;
 			}
 			pos += written;
 			len -= written;
@@ -1358,7 +1482,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 							   eap->get_code(eap), method);
 			if (written >= len || written < 0)
 			{
-				return buf;
+				goto err;
 			}
 			pos += written;
 			len -= written;
@@ -1399,7 +1523,8 @@ static char* get_string(private_message_t *this, char *buf, int len)
 								   attribute->get_type(attribute));
 				if (written >= len || written < 0)
 				{
-					return buf;
+					attributes->destroy(attributes);
+					goto err;
 				}
 				pos += written;
 				len -= written;
@@ -1411,7 +1536,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 				written = snprintf(pos, len, ")");
 				if (written >= len || written < 0)
 				{
-					return buf;
+					goto err;
 				}
 				pos += written;
 				len -= written;
@@ -1433,7 +1558,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 			}
 			if (written >= len || written < 0)
 			{
-				return buf;
+				goto err;
 			}
 			pos += written;
 			len -= written;
@@ -1448,7 +1573,7 @@ static char* get_string(private_message_t *this, char *buf, int len)
 							   frag->get_total_fragments(frag));
 			if (written >= len || written < 0)
 			{
-				return buf;
+				goto err;
 			}
 			pos += written;
 			len -= written;
@@ -1461,16 +1586,16 @@ static char* get_string(private_message_t *this, char *buf, int len)
 			written = snprintf(pos, len, "(%d)", unknown->get_type(unknown));
 			if (written >= len || written < 0)
 			{
-				return buf;
+				goto err;
 			}
 			pos += written;
 			len -= written;
 		}
 	}
-	enumerator->destroy(enumerator);
-
-	/* remove last space */
 	snprintf(pos, len, " ]");
+
+err:
+	enumerator->destroy(enumerator);
 	return buf;
 }
 #endif
@@ -1888,6 +2013,82 @@ METHOD(message_t, generate, status_t,
 	return SUCCESS;
 }
 
+METHOD(message_t, get_plain, bool,
+	private_message_t *this, chunk_t *plain)
+{
+	generator_t *generator, *enc_generator;
+	enumerator_t *enumerator;
+	ike_header_t *ike_header;
+	payload_t *payload;
+	encrypted_payload_t *encrypted;
+	chunk_t int_auth_a, enc_header, int_auth_p;
+	struct {
+		uint8_t next_payload;
+		uint8_t flags;
+		uint16_t length;
+	} __attribute__((packed)) header = {};
+	uint32_t *lenpos;
+
+	if (this->major_version == IKEV1_MAJOR_VERSION ||
+		this->exchange_type != IKE_INTERMEDIATE)
+	{
+		return FALSE;
+	}
+
+	/* we expect to be called after the message has either been parsed
+	 * or already generated once, so we don't modify payload order */
+	generator = generator_create_no_dbg();
+	ike_header = create_header(this);
+	payload = (payload_t*)ike_header;
+	/* for parsed messages the payloads were already extracted from the
+	 * encrypted payload, if there were any unprotected paylaods we wouldn't
+	 * know. lets assume there aren't any (also for sent messages) */
+	payload->set_next_type(payload, PLV2_ENCRYPTED);
+
+	generator->generate_payload(generator, payload);
+	int_auth_a = generator->get_chunk(generator, &lenpos);
+
+	enc_generator = generator_create_no_dbg();
+	this->payloads->get_first(this->payloads, (void**)&payload);
+	if (payload && payload->get_type(payload) == PLV2_ENCRYPTED)
+	{
+		/* we have to generate only the contents of this payload,
+		 * not the payload itself, the header is added manually */
+		encrypted = (encrypted_payload_t*)payload;
+
+		encrypted->generate_payloads(encrypted, enc_generator);
+
+		header.next_payload = payload->get_next_type(payload);
+	}
+	else
+	{
+		/* as mentioned above, assume all received payloads were contained in an
+		 * encrypted payload */
+		enumerator = create_payload_enumerator(this);
+		while (enumerator->enumerate(enumerator, &payload))
+		{
+			enc_generator->generate_payload(enc_generator, payload);
+		}
+		enumerator->destroy(enumerator);
+
+		header.next_payload = this->first_payload;
+	}
+	int_auth_p = enc_generator->get_chunk(enc_generator, NULL);
+
+	/* flags are currently no copied, but the critical bit and the reserved
+	 * bits MUST be zero for encrypted payloads, so that's what we assume */
+	enc_header = chunk_from_thing(header);
+	header.length = htons(enc_header.len + int_auth_p.len);
+
+	htoun32(lenpos, int_auth_a.len + enc_header.len + int_auth_p.len);
+	*plain = chunk_cat("ccc", int_auth_a, enc_header, int_auth_p);
+
+	enc_generator->destroy(enc_generator);
+	generator->destroy(generator);
+	ike_header->destroy(ike_header);
+	return TRUE;
+}
+
 /**
  * Creates a (basic) clone of the given message
  */
@@ -1928,7 +2129,7 @@ static message_t *create_fragment(private_message_t *this, payload_type_t next,
 		 * or transaction messages. */
 		ike_sa = charon->bus->get_sa(charon->bus);
 		if (ike_sa && (peer_cfg = ike_sa->get_peer_cfg(ike_sa)) &&
-			peer_cfg->use_aggressive(peer_cfg))
+			peer_cfg->has_option(peer_cfg, OPT_IKEV1_AGGRESSIVE))
 		{
 			message->set_exchange_type(message, AGGRESSIVE);
 		}
@@ -1994,15 +2195,10 @@ METHOD(message_t, fragment, status_t,
 	host_t *src, *dst;
 	chunk_t data;
 	status_t status;
-	uint32_t *lenpos;
 	size_t len;
 
 	src = this->packet->get_source(this->packet);
 	dst = this->packet->get_destination(this->packet);
-	if (!frag_len)
-	{
-		frag_len = (src->get_family(src) == AF_INET) ? 576 : 1280;
-	}
 	/* frag_len is the complete IP datagram length, account for overhead (we
 	 * assume no IP options/extension headers are used) */
 	REDUCE_FRAG_LEN(frag_len, (src->get_family(src) == AF_INET) ? 20 : 40);
@@ -2031,7 +2227,7 @@ METHOD(message_t, fragment, status_t,
 			DESTROY_IF(generator);
 			return status;
 		}
-		data = generator->get_chunk(generator, &lenpos);
+		data = generator->get_chunk(generator, NULL);
 		len = data.len + (encrypted ? encrypted->get_length(encrypted) : 0);
 	}
 
@@ -2087,10 +2283,10 @@ METHOD(message_t, fragment, status_t,
 		}
 		next = encrypted->payload_interface.get_next_type((payload_t*)encrypted);
 		encrypted->generate_payloads(encrypted, generator);
-		data = generator->get_chunk(generator, &lenpos);
+		data = generator->get_chunk(generator, NULL);
 		if (!is_encoded(this))
 		{
-			encrypted->destroy(encrypted);
+			this->payloads->insert_last(this->payloads, encrypted);
 		}
 		aead = keymat->get_aead(keymat, FALSE);
 		/* overhead for the encrypted fragment payload */
@@ -2747,7 +2943,8 @@ static status_t add_fragment(private_message_t *this, uint16_t num,
 	this->frag->len += data.len;
 	if (this->frag->len > this->frag->max_packet)
 	{
-		DBG1(DBG_ENC, "fragmented IKE message is too large");
+		DBG1(DBG_ENC, "fragmented IKE message exceeds the maximum packet "
+			 "size of %zu bytes", this->frag->max_packet);
 		reset_defrag(this);
 		return FAILED;
 	}
@@ -2887,6 +3084,10 @@ METHOD(message_t, add_fragment_v2, status_t,
 		this->frag->last = total;
 		this->fragments = array_create(0, total);
 	}
+	else if (total < this->frag->last)
+	{	/* drop these silently as mandated by RFC 7383, section 2.6 */
+		return INVALID_ARG;
+	}
 	num = encrypted_fragment->get_fragment_number(encrypted_fragment);
 	data = encrypted_fragment->get_content(encrypted_fragment);
 	status = add_fragment(this, num, data);
@@ -2913,11 +3114,11 @@ METHOD(message_t, add_fragment_v2, status_t,
 		enumerator->destroy(enumerator);
 	}
 
-	if (array_count(this->fragments) != total)
+	if (array_count(this->fragments) != this->frag->last)
 	{
 		/* there are some fragments missing */
 		DBG1(DBG_ENC, "received fragment #%hu of %hu, waiting for complete IKE "
-			 "message", num, total);
+			 "message", num, this->frag->last);
 		return NEED_MORE;
 	}
 
@@ -3040,6 +3241,7 @@ message_t *message_create_from_packet(packet_t *packet)
 			.get_fragments = _get_fragments,
 			.get_metadata = _get_metadata,
 			.set_metadata = _set_metadata,
+			.get_plain = _get_plain,
 			.destroy = _destroy,
 		},
 		.exchange_type = EXCHANGE_TYPE_UNDEFINED,

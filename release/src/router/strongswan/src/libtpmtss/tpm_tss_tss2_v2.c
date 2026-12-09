@@ -621,16 +621,16 @@ METHOD(tpm_tss_t, get_public, chunk_t,
 					curve_oid = OID_PRIME192V1;
 					break;
 				case TPM2_ECC_NIST_P224:
-					curve_oid = OID_SECT224R1;
+					curve_oid = OID_SECP224R1;
 					break;
 				case TPM2_ECC_NIST_P256:
 					curve_oid = OID_PRIME256V1;
 					break;
 				case TPM2_ECC_NIST_P384:
-					curve_oid = OID_SECT384R1;
+					curve_oid = OID_SECP384R1;
 					break;
 				case TPM2_ECC_NIST_P521:
-					curve_oid = OID_SECT521R1;
+					curve_oid = OID_SECP521R1;
 					break;
 				default:
 					DBG1(DBG_PTS, "ECC curve type not supported");
@@ -814,7 +814,7 @@ static bool init_pcr_selection(private_tpm_tss_tss2_t *this, uint32_t pcrs,
 	/* initialize the PCR Selection structure,*/
 	pcr_sel->count = 1;
 	pcr_sel->pcrSelections[0].hash = hash_alg_to_tpm_alg_id(alg);
-;
+
 	pcr_sel->pcrSelections[0].sizeofSelect = 3;
 	pcr_sel->pcrSelections[0].pcrSelect[0] = 0;
 	pcr_sel->pcrSelections[0].pcrSelect[1] = 0;

@@ -234,6 +234,8 @@ static bool write_msg(private_netlink_socket_t *this, struct nlmsghdr *msg)
 static ssize_t read_msg(private_netlink_socket_t *this,
 						char *buf, size_t buflen, bool block)
 {
+	struct sockaddr_nl addr = {};
+	socklen_t addr_len = sizeof(addr);
 	ssize_t len;
 
 	if (block)
@@ -251,18 +253,24 @@ static ssize_t read_msg(private_netlink_socket_t *this,
 			return -1;
 		}
 	}
-	len = recv(this->socket, buf, buflen, MSG_TRUNC|(block ? 0 : MSG_DONTWAIT));
-	if (len > buflen)
-	{
-		DBG1(DBG_KNL, "netlink response exceeds buffer size");
-		return 0;
-	}
+	len = recvfrom(this->socket, buf, buflen,
+				   MSG_TRUNC|(block ? 0 : MSG_DONTWAIT),
+				   (struct sockaddr*)&addr, &addr_len);
 	if (len < 0)
 	{
 		if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
 		{
 			DBG1(DBG_KNL, "netlink read error: %s", strerror(errno));
 		}
+		return 0;
+	}
+	else if (len > buflen)
+	{
+		DBG1(DBG_KNL, "netlink response exceeds buffer size");
+		return 0;
+	}
+	else if (addr.nl_pid != 0)
+	{	/* ignore non-kernel messages */
 		return 0;
 	}
 	return len;
@@ -514,7 +522,7 @@ METHOD(netlink_socket_t, netlink_send, status_t,
 	uintptr_t seq;
 	u_int try;
 
-	seq = ref_get(&this->seq);
+	seq = ref_get_nonzero(&this->seq);
 
 	for (try = 0; try <= this->retries; ++try)
 	{
@@ -694,7 +702,6 @@ netlink_socket_t *netlink_socket_create(int protocol, enum_name_t *names,
 			.send_ack = _netlink_send_ack,
 			.destroy = _destroy,
 		},
-		.seq = 200,
 		.mutex = mutex_create(MUTEX_TYPE_RECURSIVE),
 		.socket = socket(AF_NETLINK, SOCK_RAW, protocol),
 		.entries = hashtable_create(hashtable_hash_ptr, hashtable_equals_ptr, 4),
@@ -749,7 +756,7 @@ CALLBACK(watch_event, bool,
 {
 	char buf[this->buflen];
 	struct nlmsghdr *hdr = (struct nlmsghdr*)buf;
-	struct sockaddr_nl addr;
+	struct sockaddr_nl addr = {};
 	socklen_t addr_len = sizeof(addr);
 	int len;
 
@@ -921,8 +928,16 @@ void netlink_log_error(struct nlmsghdr *hdr, const char *prefix)
 	struct rtattr *rta;
 	size_t offset, rtasize;
 	const char *msg = NULL;
-	bool is_error = err->error != 0;
+	bool is_error;
 
+	if (hdr->nlmsg_len < NLMSG_LENGTH(sizeof(*err)))
+	{
+		DBG1(DBG_KNL, "%s%sreceived truncated netlink error/warning",
+			 prefix ? prefix : "", prefix ? ": " : "");
+		return;
+	}
+
+	is_error = err->error != 0;
 	if (!prefix)
 	{
 		prefix = is_error ? "received netlink error"
@@ -936,7 +951,15 @@ void netlink_log_error(struct nlmsghdr *hdr, const char *prefix)
 		offset = sizeof(*err);
 		if (!(hdr->nlmsg_flags & NLM_F_CAPPED))
 		{
+			if (err->msg.nlmsg_len < NLMSG_HDRLEN)
+			{
+				goto log;
+			}
 			offset += err->msg.nlmsg_len - NLMSG_HDRLEN;
+			if (NLMSG_SPACE(offset) > hdr->nlmsg_len)
+			{
+				goto log;
+			}
 		}
 
 		rta = (struct rtattr*)(NLMSG_DATA(hdr) + NLMSG_ALIGN(offset));
@@ -957,6 +980,7 @@ void netlink_log_error(struct nlmsghdr *hdr, const char *prefix)
 		}
 	}
 
+log:
 	if (msg && *msg)
 	{
 		if (is_error)

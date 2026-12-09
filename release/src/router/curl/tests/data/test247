@@ -1,7 +1,9 @@
+<?xml version="1.0" encoding="US-ASCII"?>
 <testcase>
 <info>
 <keywords>
 FTP
+MDTM
 </keywords>
 </info>
 
@@ -11,7 +13,6 @@ FTP
 </mdtm>
 </reply>
 
-# Client-side
 <client>
 <server>
 ftp
@@ -32,16 +33,12 @@ ftp://%HOSTIP:%FTPPORT/%TESTNUMBER -T %LOGDIR/test%TESTNUMBER.txt -z "apr 1 2005
 </command>
 </client>
 
-# Verify data after the test has been "shot"
 <verify>
-<upload>
-</upload>
-<protocol>
+<protocol crlf="yes">
 USER anonymous
 PASS ftp@example.com
 PWD
 MDTM %TESTNUMBER
-QUIT
 </protocol>
 </verify>
 </testcase>

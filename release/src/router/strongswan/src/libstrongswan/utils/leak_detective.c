@@ -27,6 +27,7 @@
 #endif
 #include <time.h>
 #include <errno.h>
+#include <assert.h>
 
 #ifdef __APPLE__
 #include <sys/mman.h>
@@ -289,6 +290,14 @@ static void* real_realloc(void *ptr, size_t size)
 }
 
 /**
+ * Call original malloc_usable_size()
+ */
+static size_t real_malloc_usable_size(void *ptr)
+{
+	return original.size(malloc_default_zone(), ptr);
+}
+
+/**
  * Hook definition: static function with _hook suffix, takes additional zone
  */
 #define HOOK(ret, name, ...) \
@@ -302,30 +311,7 @@ HOOK(void*, calloc, size_t nmemb, size_t size);
 HOOK(void*, valloc, size_t size);
 HOOK(void, free, void *ptr);
 HOOK(void*, realloc, void *old, size_t bytes);
-
-/**
- * malloc zone size(), must consider the memory header prepended
- */
-HOOK(size_t, size, const void *ptr)
-{
-	bool before;
-	size_t size;
-
-	if (enabled)
-	{
-		before = enable_thread(FALSE);
-		if (before)
-		{
-			ptr -= sizeof(memory_header_t);
-		}
-	}
-	size = original.size(malloc_default_zone(), ptr);
-	if (enabled)
-	{
-		enable_thread(before);
-	}
-	return size;
-}
+HOOK(size_t, malloc_usable_size, void *ptr);
 
 /**
  * Version of malloc zones we currently support
@@ -364,7 +350,7 @@ static bool register_hooks()
 		return FALSE;
 	}
 
-	zone->size = size_hook;
+	zone->size = malloc_usable_size_hook;
 	zone->malloc = malloc_hook;
 	zone->calloc = calloc_hook;
 	zone->valloc = valloc_hook;
@@ -477,6 +463,20 @@ static void* real_realloc(void *ptr, size_t size)
 }
 
 /**
+ * Call original malloc_usable_size()
+ */
+static size_t real_malloc_usable_size(void *ptr)
+{
+	static size_t (*fn)(void *ptr);
+
+	if (!fn)
+	{
+		fn = get_malloc_fn("malloc_usable_size");
+	}
+	return fn(ptr);
+}
+
+/**
  * Hook definition: plain function overloading existing malloc calls
  */
 #define HOOK(ret, name, ...) ret name(__VA_ARGS__)
@@ -488,6 +488,8 @@ static bool register_hooks()
 {
 	void *buf = real_malloc(8);
 	buf = real_realloc(buf, 16);
+	size_t sz = real_malloc_usable_size(buf);
+	assert(sz >= 16);
 	real_free(buf);
 	return TRUE;
 }
@@ -553,34 +555,15 @@ static char *whitelist[] = {
 	"mysql_init_character_set",
 	"init_client_errs",
 	"my_thread_init",
-	/* fastcgi library */
-	"FCGX_Init",
 	/* libxml */
 	"xmlInitCharEncodingHandlers",
 	"xmlInitParser",
 	"xmlInitParserCtxt",
 	/* libcurl */
 	"Curl_client_write",
-	/* libsoup */
-	"soup_add_timeout",
-	"soup_headers_parse_response",
-	"soup_message_headers_append",
-	"soup_message_headers_clear",
-	"soup_message_headers_get_list",
-	"soup_message_headers_get_one",
-	"soup_session_abort",
-	"soup_session_get_type",
-	"soup_session_remove_feature",
 	/* libldap */
 	"ldap_int_initialize",
-	/* ClearSilver */
-	"nerr_init",
-	/* libgcrypt */
-	"gcrypt_plugin_create",
-	"gcry_control",
-	"gcry_check_version",
-	"gcry_randomize",
-	"gcry_create_nonce",
+	"ldap_pvt_tls_set_option",
 	/* OpenSSL: These are needed for unit-tests only, the openssl plugin
 	 * does properly clean up any memory during destroy(). */
 	"ECDSA_do_sign_ex",
@@ -591,6 +574,8 @@ static char *whitelist[] = {
 	"OPENSSL_init_ssl",
 	"CRYPTO_THREAD_lock_new",
 	"ERR_add_error_data",
+	"ERR_clear_error",
+	"ERR_new",
 	"ERR_set_mark",
 	"ENGINE_load_builtin_engines",
 	"OPENSSL_load_builtin_modules",
@@ -614,6 +599,7 @@ static char *whitelist[] = {
 	"EVP_ASYM_CIPHER_fetch",
 	"EVP_CIPHER_fetch",
 	"EVP_KDF_fetch",
+	"EVP_KEM_fetch",
 	"EVP_KEYEXCH_fetch",
 	"EVP_KEYMGMT_do_all_provided",
 	"EVP_KEYMGMT_fetch",
@@ -621,15 +607,25 @@ static char *whitelist[] = {
 	"EVP_MD_fetch",
 	"EVP_SIGNATURE_fetch",
 	"OSSL_DECODER_do_all_provided",
+	"OSSL_DECODER_CTX_new_for_pkey",
 	"OSSL_ENCODER_do_all_provided",
 	"OSSL_PROVIDER_try_load",
+	"OSSL_PROVIDER_try_load_ex",
 	"OSSL_PROVIDER_load",
+	"OSSL_PROVIDER_add_conf_parameter",
+	"add_ml_dsa_ossl_params",
 	"RAND_get0_private",
 	"RAND_get0_public",
+	"RAND_priv_bytes",
+	"RAND_priv_bytes_ex",
+	"RAND_bytes_ex",
 	/* We get this via libcurl and OpenSSL 1.1.1 */
 	"CRYPTO_get_ex_new_index",
 	/* OpenSSL libssl */
 	"SSL_COMP_get_compression_methods",
+	/* AWS-LC */
+	"RAND_bytes",
+	"ERR_put_error",
 	/* NSPR */
 	"PR_CallOnce",
 	/* libapr */
@@ -662,16 +658,39 @@ static char *whitelist[] = {
 	"TNC_IMC_NotifyConnectionChange",
 	"TNC_IMV_NotifyConnectionChange",
 	/* Botan */
-	"botan_public_key_load",
 	"botan_privkey_create",
-	"botan_privkey_load_ecdh",
-	"botan_privkey_load",
 	"botan_privkey_load_rsa_pkcs1",
-	"botan_kdf",
+	"botan_privkey_load",
+	"botan_private_key_load",
+	"botan_pubkey_load",
+	"botan_public_key_load",
 	/* C++ due to Botan */
 	"__cxa_get_globals",
 	"__cxa_thread_atexit",
 };
+
+/**
+ * Functions that may free memory allocated before hooks were enabled
+ * (e.g. during init_static_allocations()).  If such a function appears
+ * in the backtrace of a free/realloc of unknown memory, we silently pass
+ * it through instead of printing a warning.
+ */
+static char *unknown_memory_whitelist[] = {
+	"tzset",
+	"OPENSSL_cleanup",
+};
+
+/**
+ * Check if the current call stack contains a function that is known to free
+ * pre-existing (i.e. unknown) memory.  The backtrace is returned and used to
+ * report the function if that's not the case.
+ */
+static bool allow_unknown_memory(backtrace_t **bt)
+{
+	*bt = backtrace_create(3);
+	return (*bt)->contains_function(*bt, unknown_memory_whitelist,
+									countof(unknown_memory_whitelist));
+}
 
 /**
  * Some functions are hard to whitelist, as they don't use a symbol directly.
@@ -943,7 +962,6 @@ HOOK(void, free, void *ptr)
 {
 	memory_header_t *hdr;
 	memory_tail_t *tail;
-	backtrace_t *backtrace;
 	bool before;
 
 	if (!enabled || thread_disabled->get(thread_disabled))
@@ -975,6 +993,7 @@ HOOK(void, free, void *ptr)
 	if (hdr->magic != MEMORY_HEADER_MAGIC ||
 		tail->magic != MEMORY_TAIL_MAGIC)
 	{
+		backtrace_t *backtrace = NULL;
 		bool bt = TRUE;
 
 		/* check if memory appears to be allocated by our hooks */
@@ -1001,7 +1020,7 @@ HOOK(void, free, void *ptr)
 			/* just free this block of unknown memory */
 			hdr = ptr;
 
-			if (ignore_unknown)
+			if (ignore_unknown || allow_unknown_memory(&backtrace))
 			{
 				bt = FALSE;
 			}
@@ -1012,10 +1031,13 @@ HOOK(void, free, void *ptr)
 		}
 		if (bt)
 		{
-			backtrace = backtrace_create(2);
+			if (!backtrace)
+			{
+				backtrace = backtrace_create(2);
+			}
 			backtrace->log(backtrace, stderr, TRUE);
-			backtrace->destroy(backtrace);
 		}
+		DESTROY_IF(backtrace);
 	}
 	else
 	{
@@ -1038,7 +1060,6 @@ HOOK(void*, realloc, void *old, size_t bytes)
 {
 	memory_header_t *hdr;
 	memory_tail_t *tail;
-	backtrace_t *backtrace;
 	bool before, have_backtrace = TRUE;
 
 	if (!enabled || thread_disabled->get(thread_disabled))
@@ -1064,6 +1085,7 @@ HOOK(void*, realloc, void *old, size_t bytes)
 	if (hdr->magic != MEMORY_HEADER_MAGIC ||
 		tail->magic != MEMORY_TAIL_MAGIC)
 	{
+		backtrace_t *backtrace = NULL;
 		bool bt = TRUE;
 
 		/* check if memory appears to be allocated by our hooks */
@@ -1094,7 +1116,7 @@ HOOK(void*, realloc, void *old, size_t bytes)
 			hdr = old;
 			have_backtrace = FALSE;
 
-			if (ignore_unknown)
+			if (ignore_unknown || allow_unknown_memory(&backtrace))
 			{
 				bt = FALSE;
 			}
@@ -1106,10 +1128,13 @@ HOOK(void*, realloc, void *old, size_t bytes)
 		}
 		if (bt)
 		{
-			backtrace = backtrace_create(2);
+			if (!backtrace)
+			{
+				backtrace = backtrace_create(2);
+			}
 			backtrace->log(backtrace, stderr, TRUE);
-			backtrace->destroy(backtrace);
 		}
+		DESTROY_IF(backtrace);
 	}
 	else
 	{
@@ -1136,6 +1161,69 @@ HOOK(void*, realloc, void *old, size_t bytes)
 	add_hdr(hdr);
 
 	return hdr + 1;
+}
+
+HOOK(size_t, malloc_usable_size, void *ptr)
+{
+	memory_header_t *hdr;
+	memory_tail_t *tail;
+	size_t sz;
+	bool before;
+
+	if (!enabled || thread_disabled->get(thread_disabled))
+	{
+		/* after deinitialization we might have to operate on stuff we allocated
+		 * while we were enabled */
+		if (!first_header.magic && ptr)
+		{
+			hdr = ptr - sizeof(memory_header_t);
+			tail = ptr + hdr->bytes;
+			if (hdr->magic == MEMORY_HEADER_MAGIC &&
+				tail->magic == MEMORY_TAIL_MAGIC)
+			{
+				return hdr->bytes;
+			}
+		}
+		return real_malloc_usable_size(ptr);
+	}
+	if (!ptr)
+	{
+		return 0;
+	}
+	hdr = ptr - sizeof(memory_header_t);
+	tail = ptr + hdr->bytes;
+
+	before = enable_thread(FALSE);
+	if (hdr->magic != MEMORY_HEADER_MAGIC ||
+		tail->magic != MEMORY_TAIL_MAGIC)
+	{
+		/* check if memory appears to be allocated by our hooks */
+		if (has_hdr(hdr))
+		{
+			if (hdr->magic == MEMORY_HEADER_MAGIC)
+			{
+				/* only return the actual size if the header magic is valid  */
+				sz = hdr->bytes;
+			}
+			else
+			{
+				/* otherwise use the default function minus our overhead */
+				sz = real_malloc_usable_size(hdr);
+				sz -= sizeof(memory_header_t) + sizeof(memory_tail_t);
+			}
+		}
+		else
+		{
+			/* use the default function to determine size of unknown memory */
+			sz = real_malloc_usable_size(ptr);
+		}
+	}
+	else
+	{
+		sz = hdr->bytes;
+	}
+	enable_thread(before);
+	return sz;
 }
 
 METHOD(leak_detective_t, destroy, void,

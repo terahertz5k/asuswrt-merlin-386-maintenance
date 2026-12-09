@@ -1,3 +1,390 @@
+strongswan-6.2.0
+----------------
+
+- CVE-2026-132811 - Fixed a vulnerability in libcharon related to the handling
+  of IKE_AUTH responses without an AUTH payload in EAP scenarios that can result
+  in the disclosure of the client's password (hash) to an unauthenticated peer.
+
+- CVE-2026-132812 - Fixed a vulnerability in libcharon, libstrongswan and the
+  revocation plugin related to the handling of CRLs received in CERT payloads
+  that can prevent a revoked peer's certificate from being rejected.
+
+- CVE-2026-132813 - Fixed a vulnerability in libpttls related to the handling of
+  PT-TLS messages that can result in a DoS or a crash.
+
+- CVE-2026-132815 - Fixed a vulnerability in libstrongswan related to the
+  handling of hash-and-URL CERT payloads that can result in SSRF or a DoS.
+
+- CVE-2026-132816 - Fixed a vulnerability in libcharon related to the handling
+  of fragmented initial IKEv1 messages that can result in a DoS.
+
+- CVE-2026-132817 - Fixed a vulnerability in libcharon related to the handling
+  of an INFORMATIONAL request containing an AUTH_LIFETIME notify on an
+  unestablished IKE SA that can result in a crash.
+
+- CVE-2026-132818 - Fixed a vulnerability in the gmp and botan plugins related
+  to the handling of very large RSA public keys that can result in a DoS.
+
+- CVE-2026-132819 - Fixed a vulnerability in the ha plugin related to the
+  encoding of long IKE and EAP identities that can result in a deadlock or
+  potential state manipulation.
+
+- CVE-2026-132820 - Fixed a vulnerability in libstrongswan related to the
+  parsing of OIDs for X.509 extensions that can result in an auth bypass.
+
+- CVE-2026-132821 - Fixed a vulnerability in libcharon related to the handling
+  of unprotected IKEv1 INFORMATIONAL messages that can result in a crash on a
+  responder or redirect a client.
+
+- Added support for ML-DSA via the botan, ml, openssl, pkcs11 and wolfssl
+  plugins.
+
+- The new compsigs plugin adds support for RFC 10073-style composite keys and
+  signatures by acting as a wrapper and en-/decoder around implementations of
+  ML-DSA and traditional algorithms.
+
+- Added support for non-NIST curves for ECDSA (e.g. Brainpool).
+
+- Added support for PEM-encoded certificate bundles to the pem plugin. They can
+  be loaded by charon-nm (server/CA certs), swanctl, vici and the new
+  `pki --bundle` command.
+
+- Added support for the RFC 4739-based combined certificate and EAP
+  authentication to charon-nm.
+
+- Added basic support for bypass policies to kernel-libipsec on Linux.
+
+- Added support for RFC 7427 signature authentication to charon-tkm.
+
+- 3DES and SHA-1 were removed from the default IKE and ESP proposals.
+
+
+strongswan-6.1.0
+----------------
+
+- CVE-2026-78123 - Fixed a vulnerability in the openssl plugin related to the
+  processing of PKCS#7 containers that can result in a crash.
+
+- CVE-2026-78124 - Fixed a vulnerability in the openssl plugin related to the
+  enumeration of certificates in PKCS#7 containers that can result in leaks.
+
+- CVE-2026-78126 - Fixed a vulnerability in the eap-aka plugin related to
+  processing an unexpected AKA-Synchronization-Failure that results in a crash.
+
+- CVE-2026-78127 - Fixed a vulnerability in libcharon related to the logging of
+  IKE messages that can result in a denial of service via memory exhaustion.
+
+- CVE-2026-78129 - Fixed a vulnerability in libstrongswan related to the
+  processing of encrypted PKCS#7 containers that can result in a DoS.
+
+- CVE-2026-78130 - Fixed a vulnerability in the x509 plugin related to the
+  verification of X.509 attribute certificates that can lead to a DoS.
+
+- CVE-2026-78131 - Fixed a vulnerability in the x509 plugin related to the
+  parsing of identities in X.509 attribute certificates that can lead to leaks.
+
+- CVE-2026-78132 - Fixed a vulnerability in the x509 plugin related to the
+  parsing of the ietfAttrSyntax ASN.1 type in X.509 attribute certificates that
+  can lead to a denial of service.
+
+- CVE-2026-78133 - Fixed a vulnerability in libcharon related to the handling of
+  IKEv2 rekeying collisions that can result in a use-after-free and potentially
+  remote code execution.
+
+- CVE-2026-78134 - Fixed a vulnerability in the eap-peap and eap-ttls plugins
+  related to the propagation of authentication details from inner EAP methods
+  that can result in incorrect ID binding and potential authorization bypass.
+
+- CVE-2026-78135 - Fixed a vulnerability in libcharon related to the handling of
+  CREATE_CHILD_SA requests on unestablished IKE SAs that can result in the
+  creation of a usable Child SA before authentication completes.
+
+- IKEv1 is now disabled by default. Support will be removed in a future release.
+
+- Added support for XFRM_MSG_MIGRATE_STATE on Linux 7.2+.
+
+- Removed the following plugins and components: af-alg, android-dns, blowfish,
+  charon-xpc, duplicheck, gcrypt, keychain, led, libfast, manager,
+  medsrv/medcli, padlock, smp, soup, tnc-ifmap, tnccs-11, tnccs-dynamic.
+
+
+strongswan-6.0.7
+----------------
+
+- CVE-2026-47895 - Fixed a vulnerability in libstrongswan related to the cloning
+  of certain identities that can result in a double-free and potentially remote
+  code execution.
+
+- The validity of pre-trusted self-signed certificates is now enforced.
+
+- The validity of the last certificate in the incomplete trust chain of a
+  pre-trusted certificate is now also enforced.
+
+- The `list-conn` event now includes IKE and IPsec proposals.
+
+- The new `--ike` option for `swanctl --list-conns` allows filtering connections
+  by name.
+
+- Enable mixed-family IPComp configs on Linux 6.3 and newer.
+
+
+strongswan-6.0.6
+----------------
+
+- CVE-2026-35328 - Fixed a vulnerability in libtls related to the processing of
+  the supported_versions extension in TLS that can result in an infinite loop.
+
+- CVE-2026-35329 - Fixed a vulnerability in libstrongswan and the pkcs7 plugin
+  related to the processing of encrypted PKCS#7 containers that can result in
+  a crash.
+
+- CVE-2026-35330 - Fixed a vulnerability in in libsimaka related to the
+  processing of certain EAP-SIM/AKA attributes that can result in an infinite
+  loop or a heap-based buffer overflow and potentially remote code execution.
+
+- CVE-2026-35331 - Fixed a vulnerability in the constraints plugin related to
+  the processing of X.509 name constraints that can allow authentication with
+  certificates that violate the constraints.
+
+- CVE-2026-35332 - Fixed a vulnerability in libtls related to the processing of
+  ECDH public values in TLS < 1.3 that can result in a crash.
+
+- CVE-2026-35333 - Fixed a vulnerability in libradius related to the processing
+  of RADIUS attributes that can result in an infinite loop or an out-of-bounds
+  read that may cause a crash.
+
+- CVE-2026-35334 - Fixed a vulnerability in the gmp plugin related to RSA
+  decryption that can result in a crash.
+
+- Made the Botan RNG types used/provided by the botan plugin configurable.
+
+- The fix for the vulnerability in the constraints plugin now causes all
+  certificates that contain excluded name constraints of type directoryName (DN)
+  to get rejected.
+
+
+strongswan-6.0.5
+----------------
+
+- Fixed a vulnerability in the eap-ttls plugin related to processing EAP-TTLS
+  AVPs that can lead to a resource exhaustion or a crash.
+  This vulnerability has been registered as CVE-2026-25075.
+
+- Added support for forwarding certain ICMP errors even if their source address
+  doesn't match the traffic selectors, when running on Linux 6.9+.
+
+- The dhcp plugin now tracks leases across make-before-break reauthentications.
+
+- charon-cmd support childless IKE SA initiation and IKEv2 PSK authentication.
+
+- The kernel-netlink plugin now doesn't default to the peer's address as next
+  hop when installing routes if at least an interface was found.
+
+- organizationIdentifier RDNs are supported when parsing ASN.1 DN identities
+  from strings.
+
+- Options shared by all commands in the swanctl and pki tools (e.g. --debug) are
+  now parsed even if passed before the command. The log level is now always
+  changed before initializing the libraries and plugins. And due to conflicts,
+  the short options for swanctl's `--version` and `--uninstall` commands were
+  changed to `-V` and `-U`, respectively. Similarly, the short option for pki's
+  `--verify` command is now `-V`.
+
+- For distributions that package plugins separately a new configure option is
+  provided to change the log message if a plugin can't be loaded.
+
+
+strongswan-6.0.4
+----------------
+
+- Fixed a vulnerability in the NetworkManager plugin charon-nm that potentially
+  allows using credentials of other local users.
+  This vulnerability has been registered as CVE-2025-9615.
+
+- Concurrent requests to fetch the same CRL URI by multiple threads are now
+  combined.
+
+- Increased the max. supported length for section names in swanctl.conf to 256.
+
+
+strongswan-6.0.3
+----------------
+
+- Fixed a vulnerability in the eap-mschapv2 plugin related to processing Failure
+  Request packets on the client that can lead to a heap-based buffer overflow
+  and potentially remote code execution.
+  This vulnerability has been registered as CVE-2025-62291.
+
+- The new `alert` event for vici is raised for certain error conditions.
+
+- Only plugins with matching version number are loaded by programs.
+
+- IKE SAs redirected during IKE_AUTH are now properly tracked by controller and
+  trap-manager.
+
+- Fallback to the IKE identity for clients that don't provide an EAP-Identity to
+  fix a regression in 6.0.2.
+
+- Detecting unwrapped CKA_EC_POINTs has been improved in the pkcs11 plugin.
+
+- The whitelist plugin uses non-blocking I/O to avoid issues with clients that
+  stay connected for a long time.  The buffer size for IDs was increased to 256.
+
+- The certexpire plugins also uses 256 bytes for its identity buffer.
+
+- Convenient decorators for event handling are provided by the Python bindings
+  for vici.
+
+- The openssl plugin also supports Ed25519 via AWS-LC.  It also loads EdDSA keys
+  from PKCS#12 containers.
+
+- The testing environment is now based on Debian 13 (trixie), by default.
+
+- Support for MD2 has been removed.
+
+
+strongswan-6.0.2
+----------------
+
+- Support for per-CPU SAs (RFC 9611) has been added (Linux 6.13+).
+
+- Basic support for AGGFRAG mode (RFC 9347) has been added (Linux 6.14+).
+
+- POSIX regular expressions can be used to match remote identities.
+
+- Switching configs based on EAP-Identities is supported. Setting
+  `remote.eap_id` now always initiates an EAP-Identity exchange.
+
+- On Linux, sequence numbers from acquires are used when installing SAs. This
+  allows handling narrowing properly.
+
+- During rekeying, the narrowed traffic selectors are now proposed instead of
+  the configured ones.
+
+- The default AH/ESP proposals contain all supported key exchange methods plus
+  `none` to make PFS optional and accept proposals of older peers.
+
+- GRO for ESP in enabled for NAT-T UDP sockets, which can improve performance
+  if the esp4|6_offload modules are loaded.
+
+- charon-nm sets the VPN connection as persistent, preventing NetworkManager
+  from tearing down the connection if the network connectivity changes.
+
+- ML-KEM is supported via OpenSSL 3.5+.
+
+- The wolfssl plugin is now compatible to wolfSSL's FIPS module.
+
+- The libsoup plugin has been migrated to libsoup 3, libsoup 2 is not supported
+  anymore.
+
+- The long defunct uci plugin has been removed.
+
+- Log messages by watcher_t are now logged in a separate log group (`wch`).
+
+
+strongswan-6.0.1
+----------------
+
+- The ha plugin supports IKE and Child SAs with multiple key exchanges.
+  Incomplete IKE_SAs are now destroyed during a failover.
+
+- The new `interface_receive` option for the dhcp plugin allows binding the
+  receive socket to a different interface than the send socket. Also fixed a
+  regression if the DHCP server is running on the same host.
+
+- The new `source` option for the eap-radius plugin allows sending RADIUS
+  messages from a specific IP address.
+
+- Self-signed root CAs without policies are now excluded from policy validation.
+
+- Inbound traffic on IPsec SAs is now ignored when sending DPDs unless
+  UDP-encapsulation is used.
+
+- Send IKE_SA_INIT from NAT-T socket if not connecting to port 500.
+
+- Local traffic selectors can be configured for charon-nm. Its default
+  retransmission settings have been set to those of the Android app.
+
+- The vici Python wheel is now built via `build` frontend instead of calling
+  setup.py directly if --enable-python-wheels is used (the option to build eggs
+  has been removed). There is no option to automatically install the wheel (use
+  pip instead) and the --enable-python-eggs-install option has been removed.
+
+
+strongswan-6.0.0
+----------------
+
+- Support of multiple post-quantum (and classic) key exchanges using the
+  IKE_INTERMEDIATE exchange (RFC 9242) and the Additional Key Exchange
+  transform types 1..7 (RFC 9370).
+
+- ML-KEM is provided by the botan, wolfssl, openssl (only via AWS-LC) and the
+  new ml plugins.
+
+- Handling of CHILD_SA rekey collisions has been improved, which makes CHILD_SAs
+  properly trackable via chiled_rekey() hook.
+
+- The behavior when reloading or unloading connections that include `start` in
+  their `start_action` has been improved.
+
+- The default identity is now the subject DN instead of the IP address if a
+  certificate is available.
+
+- The file logger supports logging as JSON objects and can add timestamps
+  in microseconds.
+
+- The cert-enroll script now supports three generations of CA certificates.
+
+- charon-nm uses a different routing table than the regular IKE daemon to avoid
+  conflicts if both are running.
+
+- AF_VSOCK sockets are supported on Linux to communicate with a daemon that runs
+  in a VM.
+
+- TUN devices can properly handle IPv6 addresses.
+
+- For compatibility with older SCEP implementations, challenge passwords in
+  PKCS#10 containers are again encoded as PrintableString if possible.
+
+- The legacy stroke plugin is no longer enabled by default.
+
+- The openssl plugin is now enabled by default, while the following crypto
+  plugins are no longer enabled by default: aes, curve25519, des, fips-prf, gmp,
+  hmac, md5, pkcs12, rc2, sha1, sha2.
+
+- The following deprecated plugins have been removed: bliss, newhope, ntru.
+
+- charon.make_before_break is now enabled by default.
+
+
+strongswan-5.9.14
+-----------------
+
+- Support for the IKEv2 OCSP extensions (RFC 4806) has been added, which allows
+  peers to request and send OCSP responses directly in IKEv2.
+
+- Validation of X.509 name constraints in the constraints plugin has been
+  refactored to align with RFC 5280.
+
+- The dhcp plugin has been ported to FreeBSD/macOS.
+
+- The openssl plugin is now compatible with AWS-LC.
+
+- Overflows of unique identifiers (e.g. Netlink sequence numbers or reqids) are
+  now handled gracefully.
+
+- Updated the pkcs11.h header based on the latest OpenSC version in order to
+  include new algorithm and struct definitions for the pkcs11 plugin.
+  Added support for PSS padding in smartcard-based RSA signatures using either
+  on-chip or external data hashing.
+
+- Added keyid and certid handles in the pki --ocsp command so that keys and/or
+  certificates can be stored on a smartcard or in a TPM 2.0 device.
+
+- Fail SA installation on Linux if replay protection is disabled while ESN is
+  enabled, which the kernel currently doesn't support.
+
+
 strongswan-5.9.13
 -----------------
 
@@ -334,7 +721,7 @@ strongswan-5.9.4
   salt lengths.
   This vulnerability has been registered as CVE-2021-41990.
 
-- Fixed a denial-of-service vulnerabililty in the in-memory certificate cache
+- Fixed a denial-of-service vulnerability in the in-memory certificate cache
   if certificates are replaced and a very large random value caused an integer
   overflow.
   This vulnerability has been registered as CVE-2021-41991.
@@ -1746,7 +2133,7 @@ strongswan-5.0.3
   PT-TLS (RFC 6876), a Posture Transport Protocol over TLS.
 
 - The charon systime-fix plugin can disable certificate lifetime checks on
-  embedded systems if the system time is obviously out of sync after bootup.
+  embedded systems if the system time is obviously out of sync after boot-up.
   Certificates lifetimes get checked once the system time gets sane, closing
   or reauthenticating connections using expired certificates.
 

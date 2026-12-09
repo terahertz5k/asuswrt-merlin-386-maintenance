@@ -54,6 +54,11 @@ struct private_pubkey_authenticator_t {
 	chunk_t ike_sa_init;
 
 	/**
+	 * IntAuth data to include in AUTH calculation
+	 */
+	chunk_t int_auth;
+
+	/**
 	 * Reserved bytes of ID payload
 	 */
 	char reserved[3];
@@ -87,9 +92,58 @@ static bool parse_signature_auth_data(chunk_t *auth_data, key_type_t *key_type,
 	{
 		return FALSE;
 	}
-	*key_type = key_type_from_signature_scheme(params->scheme);
+	if (key_type)
+	{
+		*key_type = key_type_from_signature_scheme(params->scheme);
+	}
 	*auth_data = chunk_skip(*auth_data, len);
 	return TRUE;
+}
+
+/*
+ * Described in header
+ */
+signature_params_t *pubkey_authenticator_parse_auth_data(auth_method_t method,
+														 key_type_t *key_type,
+														 chunk_t *data)
+{
+	signature_params_t *params;
+
+	if (key_type)
+	{
+		*key_type = KEY_ECDSA;
+	}
+
+	INIT(params);
+	switch (method)
+	{
+		case AUTH_RSA:
+			params->scheme = SIGN_RSA_EMSA_PKCS1_SHA1;
+			if (key_type)
+			{
+				*key_type = KEY_RSA;
+			}
+			break;
+		case AUTH_ECDSA_256:
+			params->scheme = SIGN_ECDSA_256;
+			break;
+		case AUTH_ECDSA_384:
+			params->scheme = SIGN_ECDSA_384;
+			break;
+		case AUTH_ECDSA_521:
+			params->scheme = SIGN_ECDSA_521;
+			break;
+		case AUTH_DS:
+			if (parse_signature_auth_data(data, key_type, params))
+			{
+				break;
+			}
+			/* fall-through */
+		default:
+			signature_params_destroy(params);
+			return NULL;
+	}
+	return params;
 }
 
 /**
@@ -325,7 +379,8 @@ static status_t sign_signature_auth(private_pubkey_authenticator_t *this,
 	}
 
 	if (keymat->get_auth_octets(keymat, FALSE, this->ike_sa_init, this->nonce,
-							this->ppk, id, this->reserved, &octets, schemes))
+								this->int_auth, this->ppk, id, this->reserved,
+								&octets, schemes))
 	{
 		enumerator = array_create_enumerator(schemes);
 		while (enumerator->enumerate(enumerator, &params))
@@ -347,8 +402,9 @@ static status_t sign_signature_auth(private_pubkey_authenticator_t *this,
 				chunk_free(&octets);
 
 				if (keymat->get_auth_octets(keymat, FALSE, this->ike_sa_init,
-											this->nonce, chunk_empty, id,
-											this->reserved, &octets, schemes) &&
+											this->nonce, this->int_auth,
+											chunk_empty, id, this->reserved,
+											&octets, schemes) &&
 					private->sign(private, params->scheme, params->params,
 								  octets, &auth_data) &&
 					build_signature_auth_data(&auth_data, params))
@@ -412,7 +468,7 @@ static bool get_auth_octets_scheme(private_pubkey_authenticator_t *this,
 
 	keymat = (keymat_v2_t*)this->ike_sa->get_keymat(this->ike_sa);
 	if (keymat->get_auth_octets(keymat, verify, this->ike_sa_init, this->nonce,
-								ppk, id, this->reserved, octets,
+								this->int_auth, ppk, id, this->reserved, octets,
 								schemes) &&
 		array_remove(schemes, 0, scheme))
 	{
@@ -572,7 +628,7 @@ METHOD(authenticator_t, process, status_t,
 	identification_t *id;
 	auth_cfg_t *auth, *current_auth;
 	enumerator_t *enumerator;
-	key_type_t key_type = KEY_ECDSA;
+	key_type_t key_type;
 	signature_params_t *params;
 	status_t status = NOT_FOUND;
 	const char *reason DBG_UNUSED = "unsupported";
@@ -597,35 +653,19 @@ METHOD(authenticator_t, process, status_t,
 		}
 	}
 
-	INIT(params);
-	switch (auth_method)
+	params = pubkey_authenticator_parse_auth_data(auth_method, &key_type,
+												  &auth_data);
+	if (!params)
 	{
-		case AUTH_RSA:
-			key_type = KEY_RSA;
-			params->scheme = SIGN_RSA_EMSA_PKCS1_SHA1;
-			break;
-		case AUTH_ECDSA_256:
-			params->scheme = SIGN_ECDSA_256;
-			break;
-		case AUTH_ECDSA_384:
-			params->scheme = SIGN_ECDSA_384;
-			break;
-		case AUTH_ECDSA_521:
-			params->scheme = SIGN_ECDSA_521;
-			break;
-		case AUTH_DS:
-			if (parse_signature_auth_data(&auth_data, &key_type, params))
-			{
-				break;
-			}
+		if (auth_method == AUTH_DS)
+		{
 			reason = "payload invalid";
-			/* fall-through */
-		default:
-			DBG1(DBG_IKE, "%N authentication %s", auth_method_names,
-				 auth_method, reason);
-			signature_params_destroy(params);
-			return INVALID_ARG;
+		}
+		DBG1(DBG_IKE, "%N authentication %s", auth_method_names,
+			 auth_method, reason);
+		return FAILED;
 	}
+
 	id = this->ike_sa->get_other_id(this->ike_sa);
 	if (!get_auth_octets_scheme(this, TRUE, id, this->ppk, &octets, &params))
 	{
@@ -666,6 +706,7 @@ METHOD(authenticator_t, process, status_t,
 			auth->add(auth, AUTH_RULE_AUTH_CLASS, AUTH_CLASS_PUBKEY);
 			auth->add(auth, AUTH_RULE_IKE_SIGNATURE_SCHEME,
 					  signature_params_clone(params));
+			auth_cfg_add_ecdsa_curve(auth, AUTH_RULE_IKE_ECDSA_CURVE, public);
 			if (!online)
 			{
 				auth->add(auth, AUTH_RULE_CERT_VALIDATION_SUSPENDED, TRUE);
@@ -696,6 +737,12 @@ METHOD(authenticator_t, use_ppk, void,
 	this->no_ppk_auth = no_ppk_auth;
 }
 
+METHOD(authenticator_t, set_int_auth, void,
+	private_pubkey_authenticator_t *this, chunk_t int_auth)
+{
+	this->int_auth = int_auth;
+}
+
 METHOD(authenticator_t, destroy, void,
 	private_pubkey_authenticator_t *this)
 {
@@ -717,6 +764,7 @@ pubkey_authenticator_t *pubkey_authenticator_create_builder(ike_sa_t *ike_sa,
 				.build = _build,
 				.process = (void*)return_failed,
 				.use_ppk = _use_ppk,
+				.set_int_auth = _set_int_auth,
 				.is_mutual = (void*)return_false,
 				.destroy = _destroy,
 			},
@@ -745,6 +793,7 @@ pubkey_authenticator_t *pubkey_authenticator_create_verifier(ike_sa_t *ike_sa,
 				.build = (void*)return_failed,
 				.process = _process,
 				.use_ppk = _use_ppk,
+				.set_int_auth = _set_int_auth,
 				.is_mutual = (void*)return_false,
 				.destroy = _destroy,
 			},

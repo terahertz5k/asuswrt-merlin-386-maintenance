@@ -1,8 +1,8 @@
 #!/usr/bin/make
 
 PKG = tkm-rpc
-SRC = https://git.codelabs.ch/git/$(PKG).git
-REV = 85f725c0c938cc7f8a48ed86892d6b112b858b8b
+SRC = https://git.codelabs.ch/$(PKG).git
+REV = cbb96b9b834e0c9ed7ee42f369d4d6b8ef7ee64e
 
 PREFIX = /usr/local/ada
 

@@ -1,4 +1,5 @@
 /*
+ * Copyright (C) 2015-2025 Tobias Brunner
  * Copyright (C) 2010 Martin Willi
  *
  * Copyright (C) secunet Security Networks AG
@@ -84,6 +85,11 @@ struct private_radius_socket_t {
 	char *address;
 
 	/**
+	 * Source address
+	 */
+	char *source;
+
+	/**
 	 * current RADIUS identifier
 	 */
 	uint8_t identifier;
@@ -130,10 +136,10 @@ struct private_radius_socket_t {
 static bool check_connection(private_radius_socket_t *this,
 							 int *fd, uint16_t port)
 {
+	host_t *server, *src = NULL;
+
 	if (*fd == -1)
 	{
-		host_t *server;
-
 		server = host_create_from_dns(this->address, AF_UNSPEC, port);
 		if (!server)
 		{
@@ -149,19 +155,42 @@ static bool check_connection(private_radius_socket_t *this,
 			server->destroy(server);
 			return FALSE;
 		}
+		if (this->source)
+		{
+			src = host_create_from_string_and_family(this->source,
+													 server->get_family(server), 0);
+			if (!src)
+			{
+				DBG1(DBG_CFG, "invalid source address '%s' to reach RADIUS "
+					 "server %#H", this->source, server);
+				goto error;
+			}
+			if (bind(*fd, src->get_sockaddr(src),
+					 *src->get_sockaddr_len(src)) == -1)
+			{
+				DBG1(DBG_CFG, "binding RADIUS socket to %H failed: %s", src,
+					 strerror(errno));
+				goto error;
+			}
+		}
 		if (connect(*fd, server->get_sockaddr(server),
 					*server->get_sockaddr_len(server)) < 0)
 		{
 			DBG1(DBG_CFG, "connecting RADIUS socket to %#H failed: %s",
 				 server, strerror(errno));
-			server->destroy(server);
-			close(*fd);
-			*fd = -1;
-			return FALSE;
+			goto error;
 		}
 		server->destroy(server);
+		DESTROY_IF(src);
 	}
 	return TRUE;
+
+error:
+	server->destroy(server);
+	DESTROY_IF(src);
+	close(*fd);
+	*fd = -1;
+	return FALSE;
 }
 
 /**
@@ -171,16 +200,27 @@ static status_t receive_response(int fd, int timeout, uint8_t id,
 								 radius_message_t **response)
 {
 	radius_message_t *msg;
+	timeval_t deadline, now, diff;
 	char buf[4096];
-	int res;
+	int res, remaining;
 	struct pollfd pfd = {
 		.fd = fd,
 		.events = POLLIN,
 	};
 
+	time_monotonic(&deadline);
+	timeval_add_ms(&deadline, timeout);
+
 	while (TRUE)
 	{
-		res = poll(&pfd, 1, timeout);
+		time_monotonic(&now);
+		timersub(&deadline, &now, &diff);
+		remaining = diff.tv_sec * 1000 + diff.tv_usec / 1000;
+		if (remaining <= 0)
+		{	/* poll() would interpret negative values as no timeout */
+			return OUT_OF_RES;
+		}
+		res = poll(&pfd, 1, remaining);
 		if (res < 0)
 		{
 			DBG1(DBG_CFG, "waiting for RADIUS message failed: %s",
@@ -372,7 +412,7 @@ METHOD(radius_socket_t, destroy, void,
 	if (this->auth_fd != -1)
 	{
 		close(this->auth_fd);
-	};
+	}
 	if (this->acct_fd != -1)
 	{
 		close(this->acct_fd);
@@ -383,7 +423,8 @@ METHOD(radius_socket_t, destroy, void,
 /**
  * See header
  */
-radius_socket_t *radius_socket_create(char *address, uint16_t auth_port,
+radius_socket_t *radius_socket_create(char *address, char *source,
+									  uint16_t auth_port,
 									  uint16_t acct_port, chunk_t secret,
 									  u_int tries, double timeout, double base)
 {
@@ -396,6 +437,7 @@ radius_socket_t *radius_socket_create(char *address, uint16_t auth_port,
 			.destroy = _destroy,
 		},
 		.address = address,
+		.source = source,
 		.auth_port = auth_port,
 		.auth_fd = -1,
 		.acct_port = acct_port,
