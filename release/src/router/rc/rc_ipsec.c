@@ -8,6 +8,7 @@
 #include <syslog.h>
 #include <errno.h>
 #include <sys/stat.h>
+#include <openssl/opensslv.h>
 #include "rc_ipsec.h"
 
 /* for struct utsname */
@@ -950,8 +951,7 @@ void rc_ipsec_ca_import(uint32_t ca_type, FILE *fp)
 void rc_ipsec_cert_import(char *asus_cert, char *ipsec_cli_cert,
                           char *ipsec_cli_key, char *pks12)
 {
-    char *p_file = NULL;
-    char cmd[SZ_BUF], tmp[SZ_MIN];
+    char cmd[SZ_BUF];
     if(NULL != asus_cert){
         memset(cmd, 0, sizeof(char) * SZ_BUF);
         sprintf(&cmd[0], "cp -r %s /tmp/etc/ipsec.d/cacerts/", asus_cert);
@@ -967,38 +967,39 @@ void rc_ipsec_cert_import(char *asus_cert, char *ipsec_cli_cert,
         sprintf(&cmd[0], "cp -r %s /tmp/etc/ipsec.d/private/", ipsec_cli_key);
         system(cmd);
     }
-    if(NULL != pks12){
-        if(NULL != nvram_safe_get("ca_manage_profile")){
-            DBG(("pks12:%s", pks12));
-            p_file = &tmp[0];
-            memset(p_file, '\0', sizeof(char) * SZ_MIN);
-            strncpy(p_file, pks12, strlen(pks12) - 4); /*4 : strlen(p12)*/
-            sprintf(cmd, "echo %s > "FILE_PATH_CA_ETC"%s.pwd", 
-                    nvram_safe_get("ca_manage_profile"), p_file);
-            system(cmd);
-            memset(cmd, 0, sizeof(char) * SZ_BUF);
-            sprintf(&cmd[0], "openssl pkcs12 -in %s%s -clcerts -out "
-                             "/tmp/etc/ipsec.d/certs/%s.pem -password pass:%s", 
-                             FILE_PATH_CA_ETC, pks12, p_file, 
-                             nvram_safe_get("ca_manage_profile"));
-            DBG((cmd));
-            system(cmd);
-            memset(cmd, 0, sizeof(char) * SZ_BUF);
-            sprintf(&cmd[0], "openssl pkcs12 -in %s%s -cacerts -out "
-                             "/tmp/etc/ipsec.d/cacerts/%s.pem"
-                             " -password pass:%s",
-                             FILE_PATH_CA_ETC, pks12, p_file,
-                             nvram_safe_get("ca_manage_profile"));
-            DBG((cmd));
-            system(cmd);
-            memset(cmd, 0, sizeof(char) * SZ_BUF);
-            sprintf(&cmd[0], "openssl pkcs12 -in %s%s -out "
-                    "/tmp/etc/ipsec.d/certs/%s.pem -nodes -password pass:%s",
-                     FILE_PATH_CA_ETC, pks12, p_file,
-                     nvram_safe_get("ca_manage_profile"));
-            DBG((cmd));
-            system(cmd);
-        }
+    if (pks12) {
+        char source[SZ_BUF], output[SZ_BUF], password_file[SZ_BUF], passin[SZ_BUF];
+        const char *extension = strrchr(pks12, '.');
+
+        if (!extension || extension == pks12 || strcmp(extension, ".p12") ||
+            strchr(pks12, '/') || strlen(pks12) >= SZ_MIN)
+            return;
+
+        snprintf(source, sizeof(source), FILE_PATH_CA_ETC "%s", pks12);
+        snprintf(password_file, sizeof(password_file), FILE_PATH_CA_ETC "%.*s.pwd",
+                 (int)(extension - pks12), pks12);
+        if (f_write_string(password_file, nvram_safe_get("ca_manage_profile"),
+                           FW_NEWLINE | FW_SILENT, 0600) < 0)
+            return;
+        snprintf(passin, sizeof(passin), "file:" FILE_PATH_CA_ETC "%.*s.pwd",
+                 (int)(extension - pks12), pks12);
+
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+        /* OpenSSL 1.1 could export PKCS#12 certificates encrypted with RC2. */
+#define PKCS12_IMPORT "openssl", "pkcs12", "-legacy"
+#else
+#define PKCS12_IMPORT "openssl", "pkcs12"
+#endif
+        snprintf(output, sizeof(output), "/tmp/etc/ipsec.d/cacerts/%.*s.pem",
+                 (int)(extension - pks12), pks12);
+        if (eval(PKCS12_IMPORT, "-in", source, "-cacerts", "-out", output,
+                 "-passin", passin))
+            return;
+        snprintf(output, sizeof(output), "/tmp/etc/ipsec.d/certs/%.*s.pem",
+                 (int)(extension - pks12), pks12);
+        eval(PKCS12_IMPORT, "-in", source, "-out", output, "-nodes",
+             "-passin", passin);
+#undef PKCS12_IMPORT
     }
     return;
 }

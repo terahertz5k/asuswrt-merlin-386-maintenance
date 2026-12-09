@@ -6233,7 +6233,7 @@ $(OPENVPN_OPENSSL_DIR)/.merlin-build: $(OPENVPN_OPENSSL_DIR)/Makefile
 openssl-3.5.10: openssl-1.1 $(OPENVPN_OPENSSL_DIR)/.merlin-build
 	$(MAKE) $@-stage
 
-openssl-3.5.10/Makefile: $(OPENVPN_OPENSSL_DIR)/Makefile
+openssl-3.5.10/Makefile: $(OPENVPN_OPENSSL_DIR)/Makefile ;
 
 openssl-3.5.10-stage:
 	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" CROSS_COMPILE= install_sw DESTDIR="$(STAGEDIR)"
