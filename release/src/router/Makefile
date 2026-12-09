@@ -691,6 +691,10 @@ obj-y += nvram$(BCMEX)$(EX7)
 
 ifeq ($(BUILD_NAME),RT-AC86U)
 OPENSSL := openssl-3.5.10
+# Linker search path for the SONAMEs needed by prebuilt ASUS libraries.
+OPENSSL_LINK_DIR := -Wl,-rpath-link,$(STAGEDIR)/usr/lib
+EXTRA_LDFLAGS += $(OPENSSL_LINK_DIR)
+EXTRALDFLAGS += $(OPENSSL_LINK_DIR)
 else ifeq ($(RTCONFIG_OPENSSL11),y)
 OPENSSL := openssl-1.1
 else ifeq ($(RTCONFIG_OPENSSL10),y)
@@ -3270,6 +3274,10 @@ rc: shared $(if $(BCM_502L07P2),ethctl_lib) nvram$(BCMEX)$(EX7) libdisk $(if $(R
 # Dig into our collection of prebuilt objects based on model
 	@-rm -f rc/prebuild/*.o || true
 	@-cp -f rc/prebuild/$(BUILD_NAME)/* rc/prebuild/
+ifeq ($(BUILD_NAME),RT-AC86U)
+	# This prebuilt object's cipher context accessor was renamed in OpenSSL 3.
+	$(CROSS_COMPILE)objcopy --redefine-sym EVP_CIPHER_CTX_block_size=EVP_CIPHER_CTX_get_block_size rc/prebuild/obd_monitor.o
+endif
 	@$(MAKE) -C rc $(PARALLEL_BUILD)
 
 rc-install:
@@ -6237,6 +6245,7 @@ openssl-3.5.10/Makefile: $(OPENVPN_OPENSSL_DIR)/Makefile ;
 
 openssl-3.5.10-stage:
 	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" CROSS_COMPILE= install_sw DESTDIR="$(STAGEDIR)"
+	install -D "$$($(CC) -print-file-name=libatomic.so.1)" $(STAGEDIR)/usr/lib/libatomic.so.1
 
 openssl-3.5.10-clean:
 	[ ! -f "$(OPENVPN_OPENSSL_DIR)/Makefile" ] || $(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" CROSS_COMPILE= clean
