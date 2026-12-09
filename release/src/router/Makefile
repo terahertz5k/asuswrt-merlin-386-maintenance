@@ -6216,16 +6216,16 @@ OPENVPN_OPENSSL_DIR := $(TOP)/openssl-$(OPENVPN_OPENSSL_VERSION)
 OPENVPN_OPENSSL_ARCHIVE := $(OPENVPN_OPENSSL_DIR).tar.gz
 OPENVPN_OPENSSL_SHA256 := 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 
-$(OPENVPN_OPENSSL_DIR)/Makefile: $(OPENVPN_OPENSSL_ARCHIVE)
+$(OPENVPN_OPENSSL_DIR)/Makefile: $(OPENVPN_OPENSSL_ARCHIVE) $(TOP)/Makefile
 	printf '%s  %s\n' $(OPENVPN_OPENSSL_SHA256) "$(OPENVPN_OPENSSL_ARCHIVE)" | sha256sum -c -
 	tar -xzf "$(OPENVPN_OPENSSL_ARCHIVE)" -C "$(TOP)"
 	cd "$(OPENVPN_OPENSSL_DIR)" && \
-		CC="$(CC)" AR="$(AR)" RANLIB="$(RANLIB)" \
+		CROSS_COMPILE= CC="$(CC)" AR="$(AR)" RANLIB="$(RANLIB)" \
 		perl ./Configure linux-armv4 shared no-apps no-docs no-tests no-quic \
 			--prefix=/usr --libdir=lib/openvpn --openssldir=/etc/ssl -Os
 
 $(OPENVPN_OPENSSL_DIR)/.merlin-build: $(OPENVPN_OPENSSL_DIR)/Makefile
-	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" $(PARALLEL_BUILD) build_sw
+	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" $(PARALLEL_BUILD) CROSS_COMPILE= build_sw
 	touch "$@"
 
 openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) openvpn/Makefile
