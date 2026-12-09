@@ -6224,13 +6224,15 @@ $(OPENVPN_OPENSSL_DIR)/Makefile: $(OPENVPN_OPENSSL_ARCHIVE)
 		perl ./Configure linux-armv4 shared no-apps no-docs no-tests no-quic \
 			--prefix=/usr --libdir=lib/openvpn --openssldir=/etc/ssl -Os
 
-$(OPENVPN_OPENSSL_DIR)/libssl.so.3: $(OPENVPN_OPENSSL_DIR)/Makefile
+$(OPENVPN_OPENSSL_DIR)/.merlin-build: $(OPENVPN_OPENSSL_DIR)/Makefile
 	$(MAKE) -C "$(OPENVPN_OPENSSL_DIR)" $(PARALLEL_BUILD) build_sw
+	touch "$@"
 
-openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) lzo$(LZO_VER) libcap-ng openpam zlib openvpn/Makefile
+openvpn: shared $(if $(BCM_502L07P2),ethctl_lib) openvpn/Makefile
 	$(MAKE) -C $@ $(PARALLEL_BUILD)
 
-openvpn/Makefile: $(OPENVPN_OPENSSL_DIR)/libssl.so.3
+openvpn/Makefile: $(OPENVPN_OPENSSL_DIR)/.merlin-build | lzo$(LZO_VER) lz4 libcap-ng openpam zlib
+	[ ! -f "$@" ] || $(MAKE) -C openvpn clean
 	( cd openvpn ; ./autogen.sh ; \
 		OPENSSL_CFLAGS="-I$(OPENVPN_OPENSSL_DIR)/include" \
 		OPENSSL_LIBS="-L$(OPENVPN_OPENSSL_DIR) -lssl -lcrypto" \
