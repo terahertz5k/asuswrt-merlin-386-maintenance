@@ -599,7 +599,6 @@ int ovpn_write_server_config(ovpn_sconf_t *sconf, int unit) {
 			fprintf(fp, "extra-certs extra.pem\n");
 	}
 	else if (sconf->auth_mode == OVPN_AUTH_STATIC) {
-		fprintf(fp, "allow-deprecated-insecure-static-crypto\n");
 		fprintf(fp, "secret static.key\n");
 #ifdef RTCONFIG_IPV6
 		 if (ipv6_enabled() && sconf->ipv6_enable == 1 && sconf->push_lan != OVPN_CLT_ACCESS_LAN)
@@ -750,10 +749,8 @@ int ovpn_write_client_config(ovpn_cconf_t *cconf, int unit) {
 			fprintf(fp, "extra-certs extra.pem\n");
 	}
 	else if (cconf->auth_mode == OVPN_AUTH_STATIC) {
-		if (ovpn_key_exists(OVPN_TYPE_CLIENT, unit, OVPN_CLIENT_STATIC)) {
-			fprintf(fp, "allow-deprecated-insecure-static-crypto\n");
+		if (ovpn_key_exists(OVPN_TYPE_CLIENT, unit, OVPN_CLIENT_STATIC))
 			fprintf(fp, "secret static.key\n");
-		}
 	}
 
 	sprintf(buffer, "/etc/openvpn/client%d/ovpn-up", unit);

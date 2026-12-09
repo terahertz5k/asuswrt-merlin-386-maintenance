@@ -1122,7 +1122,7 @@ function refreshVPNIP() {
 						<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,7);"><#vpn_openvpn_Auth#></a></th>
 						<td>
 							<input type="radio" name="vpn_client_crypt" class="input" value="tls" <% nvram_match_x("", "vpn_client_crypt", "tls", "checked"); %>>TLS
-							<input type="radio" name="vpn_client_crypt" class="input" value="secret" <% nvram_match_x("", "vpn_client_crypt", "secret", "checked"); %>>Static Key
+							<input type="radio" name="vpn_client_crypt" class="input" value="secret" disabled <% nvram_match_x("", "vpn_client_crypt", "secret", "checked"); %>>Static Key (retired)
 						</td>
 					</tr>
 					<tr id="client_userauth">

@@ -1789,7 +1789,7 @@ function handle_ipv6_submit_settings(){
 												<td>
 													<span id="crypt_span" style="color:#FFFFFF;">
 														<input type="radio" name="vpn_server_crypt" onclick="update_visibility();" class="input" value="tls" <% nvram_match_x("", "vpn_server_crypt", "tls", "checked"); %>>TLS
-														<input type="radio" name="vpn_server_crypt" onclick="update_visibility();" class="input" value="secret" <% nvram_match_x("", "vpn_server_crypt", "secret", "checked"); %>>Static Key
+													<input type="radio" name="vpn_server_crypt" class="input" value="secret" disabled <% nvram_match_x("", "vpn_server_crypt", "secret", "checked"); %>>Static Key (retired)
 													</span>
 													<span id="Fixed_tls_crypto" style="color:#FFFFFF;display:none;">TLS</span>
 												</td>

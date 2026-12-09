@@ -799,6 +799,12 @@ void ovpn_start_client(int unit) {
 
 	// Retrieve instance configuration
 	cconf = ovpn_get_cconf(unit);
+	if (cconf->auth_mode == OVPN_AUTH_STATIC) {
+		logmessage("openvpn", "Client %d uses static-key mode. Replace it with a TLS profile.", unit);
+		update_ovpn_status(OVPN_TYPE_CLIENT, unit, OVPN_STS_ERROR, OVPN_ERRNO_CONF);
+		free(cconf);
+		return;
+	}
 
         // Setup directories and symlinks
 	ovpn_setup_dirs(OVPN_TYPE_CLIENT, unit);
@@ -855,6 +861,12 @@ void ovpn_start_server(int unit) {
 
 	// Retrieve instance configuration
 	sconf = ovpn_get_sconf(unit);
+	if (sconf->auth_mode == OVPN_AUTH_STATIC) {
+		logmessage("openvpn", "Server %d uses static-key mode. Configure TLS and export new client profiles.", unit);
+		update_ovpn_status(OVPN_TYPE_SERVER, unit, OVPN_STS_ERROR, OVPN_ERRNO_CONF);
+		free(sconf);
+		return;
+	}
 
 	if(is_intf_up(sconf->if_name) > 0 && sconf->if_type == OVPN_IF_TAP)
 		eval("brctl", "delif", nvram_safe_get("lan_ifname"), sconf->if_name);
@@ -895,9 +907,6 @@ void ovpn_start_server(int unit) {
 		free(sconf);
 		return;
 	}
-
-	if (sconf->auth_mode == OVPN_AUTH_STATIC)
-		update_ovpn_status(OVPN_TYPE_SERVER, unit, OVPN_STS_RUNNING, OVPN_ERRNO_NONE);
 
 	ovpn_setup_server_watchdog(sconf, unit);
 

@@ -2707,6 +2707,9 @@ options_postprocess_verify_ce(const struct options *options, const struct connec
 
     if (!options->tls_server && !options->tls_client && !options->test_crypto)
     {
+#ifdef ASUSWRT
+        msg(M_USAGE, "Static-key OpenVPN tunnels are disabled. Configure a TLS profile.");
+#else
         msglvl_t msglevel = M_USAGE;
         if (options->allow_deprecated_insecure_static_crypto)
         {
@@ -2721,6 +2724,7 @@ options_postprocess_verify_ce(const struct options *options, const struct connec
                       "OpenVPN 2.7 allows using this configuration when using "
                       "--allow-deprecated-insecure-static-crypto but you should move "
                       "to a proper configuration using TLS as soon as possible.");
+#endif
     }
 
     if (options->ssl_flags & (SSLF_CLIENT_CERT_NOT_REQUIRED | SSLF_CLIENT_CERT_OPTIONAL))
