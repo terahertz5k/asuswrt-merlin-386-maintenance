@@ -879,6 +879,7 @@ int ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 			for (i = 0; i < ARRAY_SIZE(generated); i++) {
 				ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, generated[i], buffer, sizeof(buffer));
 				if (set_ovpn_key(OVPN_TYPE_SERVER, unit, generated[i], NULL, buffer) < 0) {
+					set_ovpn_key(OVPN_TYPE_SERVER, unit, generated[i], NULL, NULL);
 					while (i > 0)
 						set_ovpn_key(OVPN_TYPE_SERVER, unit, generated[--i], NULL, NULL);
 					fclose(fp_client);
