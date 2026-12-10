@@ -816,8 +816,8 @@ void ovpn_write_client_keys(ovpn_cconf_t *cconf, int unit) {
 }
 
 
-void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
-	char buffer[64], buffer2[8000];
+int ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
+	char buffer[64], buffer2[OVPN_CREDENTIAL_MAX + 1];
 	FILE *fp, *fp_client;
 	int valid_client_cert = 0;
 
@@ -826,16 +826,21 @@ void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 	fp_client = fopen(buffer, "a");
 
 	if (!fp_client)
-		return;
+		return -1;
 
 	if (sconf->auth_mode == OVPN_AUTH_TLS) {
 		if ( !ovpn_key_exists(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CA) &&
 		     !ovpn_key_exists(OVPN_TYPE_SERVER, unit, OVPN_SERVER_KEY) &&
 		     !ovpn_key_exists(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CERT))
 		{
-			sprintf(buffer, "/tmp/genvpncert.sh");
-			fp = fopen(buffer, "w");
-			if(fp) {
+			if (sconf->tls_keysize == OVPN_CERT_MLDSA65) {
+				snprintf(buffer, sizeof(buffer), "/etc/openvpn/server%d", unit);
+				if (eval("/rom/easy-rsa/gen-mldsa65", buffer)) {
+					fclose(fp_client);
+					return -1;
+				}
+			} else if ((fp = fopen("/tmp/genvpncert.sh", "w")) != NULL) {
+				strlcpy(buffer, "/tmp/genvpncert.sh", sizeof(buffer));
 				fprintf(fp, "#!/bin/sh\n");
 				fprintf(fp, "export OPENSSL=\"openssl\"\n");
 				fprintf(fp, "export GREP=\"grep\"\n");
@@ -866,24 +871,20 @@ void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 				unlink(buffer);
 			}
 
-			// save certificates and keys
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CA_KEY, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CA_KEY, NULL, buffer2);
-
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CA, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CA, NULL, buffer2);
-
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_KEY, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_KEY, NULL, buffer2);
-
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CERT, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CERT, NULL, buffer2);
-
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CLIENT_KEY, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CLIENT_KEY, NULL, buffer2);
-
-			ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CLIENT_CERT, buffer2, sizeof(buffer2));
-			set_ovpn_key(OVPN_TYPE_SERVER, unit, OVPN_SERVER_CLIENT_CERT, NULL, buffer2);
+			const ovpn_key_t generated[] = {
+				OVPN_SERVER_CA_KEY, OVPN_SERVER_CA, OVPN_SERVER_KEY,
+				OVPN_SERVER_CERT, OVPN_SERVER_CLIENT_KEY, OVPN_SERVER_CLIENT_CERT
+			};
+			size_t i;
+			for (i = 0; i < ARRAY_SIZE(generated); i++) {
+				ovpn_get_runtime_filename(OVPN_TYPE_SERVER, unit, generated[i], buffer, sizeof(buffer));
+				if (set_ovpn_key(OVPN_TYPE_SERVER, unit, generated[i], NULL, buffer) < 0) {
+					while (i > 0)
+						set_ovpn_key(OVPN_TYPE_SERVER, unit, generated[--i], NULL, NULL);
+					fclose(fp_client);
+					return -1;
+				}
+			}
 
 			valid_client_cert = 1;
 		} else {
@@ -960,7 +961,7 @@ void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit) {
 		}
 	}
 
-	fclose(fp_client);
+	return fclose(fp_client);
 }
 
 
@@ -1156,7 +1157,7 @@ void ovpn_setup_server_watchdog(ovpn_sconf_t *sconf, int unit) {
 
 int ovpn_is_clientcert_valid(int unit) {
 	int valid = 0;
-	char buffer[64], buffer2[8000], cafile[64];
+	char buffer[64], buffer2[OVPN_CREDENTIAL_MAX + 1], cafile[64];
 	BIO *certbio = NULL;
 	X509 *cert = NULL;
 	X509_STORE *store = NULL;

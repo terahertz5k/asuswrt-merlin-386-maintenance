@@ -2832,7 +2832,7 @@ ej_vpn_client_get_parameter(int eid, webs_t wp, int argc, char_t **argv)
 
 void
 _get_vpn_crt_value(int eid, webs_t wp, int type, int cert, int idx) {
-	char buf[8000];
+	char buf[OVPN_CREDENTIAL_MAX + 1];
 	char filename[32];
 	char *c;
 
@@ -3570,7 +3570,7 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 			value = get_cgi_json(strlcat_r(prefix, name+15, tmp, sizeof(tmp)),root);
 			if(value) {
 				ovpn_key_t key_type;
-				char buf[8000];
+				char buf[OVPN_CREDENTIAL_MAX + 1];
 
 				if(!strcmp(name+15, "static")) {
 					key_type = OVPN_SERVER_STATIC;
@@ -3600,7 +3600,6 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 				get_ovpn_key(OVPN_TYPE_SERVER, i, key_type, buf, sizeof(buf));
 
 				if(strcmp(buf, value)) {
-					dbG("set %s = %s\n", tmp, value);
 					set_ovpn_key(OVPN_TYPE_SERVER, i, key_type, value, NULL);
 					found = NVRAM_MODIFIED_BIT;
 				}
@@ -3625,7 +3624,7 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 			value = get_cgi_json(strlcat_r(prefix, name+15, tmp, sizeof(tmp)),root);
 			if(value) {
 				ovpn_key_t key_type;
-				char buf[8000];
+				char buf[OVPN_CREDENTIAL_MAX + 1];
 
 				if(!strcmp(name+15, "static")) {
 					key_type = OVPN_CLIENT_STATIC;
@@ -3652,7 +3651,6 @@ int validate_instance(webs_t wp, char *name, json_object *root)
 				get_ovpn_key(OVPN_TYPE_CLIENT, i, key_type, buf, sizeof(buf));
 
 				if(strcmp(buf, value)) {
-					dbG("set %s = %s\n", tmp, value);
 					set_ovpn_key(OVPN_TYPE_CLIENT, i, key_type, value, NULL);
 					found = NVRAM_MODIFIED_BIT;
 				}
@@ -4057,7 +4055,7 @@ int validate_apply(webs_t wp, json_object *root)
 #ifdef RTCONFIG_OPENVPN
 			else if(!strncmp(name, "vpn_crt_server_", 15) && unit!=-1) {
 				ovpn_key_t key_type;
-				char buf[8000];
+				char buf[OVPN_CREDENTIAL_MAX + 1];
 
 				snprintf(prefix, sizeof(prefix), "vpn_crt_server%d_", unit);
 				(void)strlcat_r(prefix, name+15, tmp, sizeof(tmp));
@@ -4093,12 +4091,11 @@ int validate_apply(webs_t wp, json_object *root)
 				if(strcmp(buf, value)) {
 					set_ovpn_key(OVPN_TYPE_SERVER, unit, key_type, value, NULL);
 					nvram_modified = 1;
-					_dprintf("set %s=%s\n", tmp, value);
 				}
 			}
 			else if(!strncmp(name, "vpn_crt_client_", 15) && unit!=-1) {
 				ovpn_key_t key_type;
-				char buf[8000];
+				char buf[OVPN_CREDENTIAL_MAX + 1];
 
 				snprintf(prefix, sizeof(prefix), "vpn_crt_client%d_", unit);
 				(void)strlcat_r(prefix, name+15, tmp, sizeof(tmp));
@@ -4131,7 +4128,6 @@ int validate_apply(webs_t wp, json_object *root)
 				if(strcmp(buf, value)) {
 					set_ovpn_key(OVPN_TYPE_CLIENT, unit, key_type, value, NULL);
 					nvram_modified = 1;
-					_dprintf("set %s=%s\n", tmp, value);
 				}
 			}
 			else if(!strncmp(name, "vpn_server_", 11) && unit!=-1) {

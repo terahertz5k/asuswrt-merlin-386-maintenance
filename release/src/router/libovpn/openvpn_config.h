@@ -2,6 +2,8 @@
 #define _OPENVPN_CONFIG_H
 
 #define OVPN_SERVER_MAX	2
+#define OVPN_CREDENTIAL_MAX 16383
+#define OVPN_CERT_MLDSA65 2
 
 #if defined(RTAC68U) || defined(DSL_AC68U)
 #define OVPN_CLIENT_MAX 2

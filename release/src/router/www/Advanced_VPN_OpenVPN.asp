@@ -1464,43 +1464,43 @@ function handle_ipv6_submit_settings(){
 								<tr>
 									<th>TLS control-channel key</th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_static" spellcheck="false" name="edit_vpn_crt_server_static" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_static" spellcheck="false" name="edit_vpn_crt_server_static" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls1">
 									<th><#vpn_openvpn_KC_CA#></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_ca" spellcheck="false" name="edit_vpn_crt_server_ca" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_ca" spellcheck="false" name="edit_vpn_crt_server_ca" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls2">
 									<th><#vpn_openvpn_KC_SA#></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_crt" spellcheck="false" name="edit_vpn_crt_server_crt" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_crt" spellcheck="false" name="edit_vpn_crt_server_crt" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls3">
 									<th><#vpn_openvpn_KC_SK#></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_key" spellcheck="false" name="edit_vpn_crt_server_key" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_key" spellcheck="false" name="edit_vpn_crt_server_key" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls4">
 									<th><#vpn_openvpn_KC_DH#><br><br><i>(Enter "none" to disable)</i></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_dh" spellcheck="false" name="edit_vpn_crt_server_dh" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_dh" spellcheck="false" name="edit_vpn_crt_server_dh" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls5">
 									<th>Certificate Revocation List<br><br><i>(Optional)</i></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_crl" spellcheck="false" name="edit_vpn_crt_server_crl" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_crl" spellcheck="false" name="edit_vpn_crt_server_crl" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 								<tr id="edit_tls6">
 									<th>Extra Chain Certificates<br><br><i>(Optional)</i></th>
 									<td>
-										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_extra" spellcheck="false" name="edit_vpn_crt_server_extra" cols="65" maxlength="7999"></textarea>
+										<textarea rows="8" class="textarea_ssh_table" id="edit_vpn_crt_server_extra" spellcheck="false" name="edit_vpn_crt_server_extra" cols="65" maxlength="16383"></textarea>
 									</td>
 								</tr>
 							</table>
@@ -1604,12 +1604,15 @@ function handle_ipv6_submit_settings(){
 											</td>											
 										</tr>
 										<tr id="trRSAEncryptionBasic">
-											<th><a class="hintstyle" href="javascript:void(0);" onClick="openHint(32,8);"><#RSA_Encryption#></a></th>
+											<th>Generate certificates using</th>
 											<td>
 												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_0" class="input" value="0" <% nvram_match_x("", "vpn_server_tls_keysize", "0", "checked"); %> onchange="vpnServerTlsKeysize(this);">
-												<label for='vpn_server_tls_keysize_basic_0'>1024 bit<!--untranslated--></label>
+												<label for='vpn_server_tls_keysize_basic_0'>RSA 1024-bit</label>
 												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_1" class="input" value="1" <% nvram_match_x("", "vpn_server_tls_keysize", "1", "checked"); %> onchange="vpnServerTlsKeysize(this);">
-												<label for='vpn_server_tls_keysize_basic_1'>2048 bit<!--untranslated--></label>
+												<label for='vpn_server_tls_keysize_basic_1'>RSA 2048-bit</label>
+												<input type="radio" name="vpn_server_tls_keysize_basic" id="vpn_server_tls_keysize_basic_2" class="input" value="2" <% nvram_match_x("", "vpn_server_tls_keysize", "2", "checked"); %> onchange="vpnServerTlsKeysize(this);">
+												<label for="vpn_server_tls_keysize_basic_2">ML-DSA-65</label>
+												<div class="hint-color">Applies when this server has no CA, certificate or private key. ML-DSA-65 requires compatible OpenVPN clients. Select Require hybrid key exchange to also enforce post-quantum key exchange.</div>
 											</td>
 										</tr>
 										<tr id="trClientWillUseVPNToAccess">

@@ -890,7 +890,13 @@ void ovpn_start_server(int unit) {
 	ovpn_write_server_config(sconf, unit);
 
 	// Write key/certs
-	ovpn_write_server_keys(sconf, unit);
+	if (ovpn_write_server_keys(sconf, unit)) {
+		logmessage("openvpn", "Unable to prepare credentials for OpenVPN server %d", unit);
+		ovpn_stop_server(unit);
+		update_ovpn_status(OVPN_TYPE_SERVER, unit, OVPN_STS_ERROR, OVPN_ERRNO_CONF);
+		free(sconf);
+		return;
+	}
 
 	// Format client file so Windows Notepad can edit it
 	sprintf(buffer, "/etc/openvpn/server%d/client.ovpn", unit);

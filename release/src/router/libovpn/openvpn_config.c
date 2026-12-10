@@ -437,7 +437,7 @@ int set_ovpn_custom(ovpn_type_t type, int unit, char* buffer)
 
 int ovpn_write_key(ovpn_type_t type, int unit, ovpn_key_t key_type) {
 	FILE *fp;
-	char buffer[8192];
+	char buffer[OVPN_CREDENTIAL_MAX + 1];
 
 	if (ovpn_key_exists(type, unit, key_type)) {
 		fp = fopen(ovpn_get_runtime_filename(type, unit, key_type, buffer, sizeof(buffer)), "w");

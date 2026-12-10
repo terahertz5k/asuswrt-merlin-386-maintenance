@@ -4,7 +4,7 @@
 extern int ovpn_write_server_config(ovpn_sconf_t *sconf, int unit);
 extern int ovpn_write_client_config(ovpn_cconf_t *cconf, int unit);
 extern void ovpn_write_client_keys(ovpn_cconf_t *cconf, int unit);
-extern void ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit);
+extern int ovpn_write_server_keys(ovpn_sconf_t *sconf, int unit);
 extern void ovpn_setup_client_fw(ovpn_cconf_t *cconf, int unit);
 extern void ovpn_setup_server_fw(ovpn_sconf_t *sconf, int unit);
 extern void ovpn_setup_server_watchdog(ovpn_sconf_t *sconf, int unit);

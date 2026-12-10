@@ -285,15 +285,21 @@ static char *
 read_inline_file (struct in_src *is, const char *close_tag)
 {
 	char line[OPTION_LINE_SIZE];
-	struct buffer buf = alloc_buf (10000);
-	char *ret;
+	struct buffer buf = alloc_buf (OVPN_CREDENTIAL_MAX + 1);
+	char *ret = NULL;
+	bool complete = false, fits = true;
 	while (in_src_get (is, line, sizeof (line)))
 	{
 		if (!strncmp (line, close_tag, strlen (close_tag)))
+		{
+			complete = true;
 			break;
-		buf_printf (&buf, "%s", line);
+		}
+		if (fits && !buf_printf (&buf, "%s", line))
+			fits = false;
 	}
-	ret = string_alloc (buf_str (&buf));
+	if (complete && fits)
+		ret = string_alloc (buf_str (&buf));
 	buf_clear (&buf);
 	free_buf (&buf);
 	CLEAR (line);

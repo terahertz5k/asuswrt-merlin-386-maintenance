@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+umask 077
+
+# Generate a complete OpenVPN CA and a server/client pair before publishing any files.
+cd "${1:?OpenVPN runtime directory required}"
+stage=$(mktemp -d .mldsa65.XXXXXX)
+trap 'rm -rf "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+
+cat > "$stage/openssl.cnf" <<'CONFIG'
+[req]
+distinguished_name = dn
+[dn]
+[ca]
+basicConstraints = critical,CA:true
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+[server]
+basicConstraints = critical,CA:false
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+[client]
+basicConstraints = critical,CA:false
+keyUsage = critical,digitalSignature
+extendedKeyUsage = clientAuth
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+CONFIG
+
+openssl req -new -x509 -newkey ML-DSA-65 -noenc -subj '/CN=OpenVPN CA' \
+	-days 3650 -keyout "$stage/ca.key" -out "$stage/ca.crt" \
+	-config "$stage/openssl.cnf" -extensions ca
+
+for role in server client; do
+	openssl req -new -newkey ML-DSA-65 -noenc -subj "/CN=$role" \
+		-keyout "$stage/$role.key" -out "$stage/$role.csr" -config "$stage/openssl.cnf"
+	openssl x509 -req -in "$stage/$role.csr" -CA "$stage/ca.crt" -CAkey "$stage/ca.key" \
+		-days 3650 -out "$stage/$role.crt" -extfile "$stage/openssl.cnf" -extensions "$role"
+done
+openssl verify -CAfile "$stage/ca.crt" -purpose sslserver "$stage/server.crt"
+openssl verify -CAfile "$stage/ca.crt" -purpose sslclient "$stage/client.crt"
+
+for file in ca.key ca.crt server.key server.crt client.key client.crt; do
+	mv "$stage/$file" "./$file"
+done
