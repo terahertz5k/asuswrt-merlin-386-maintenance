@@ -4,7 +4,9 @@ umask 077
 
 # Generate a complete OpenVPN CA and a server/client pair before publishing any files.
 cd "${1:?OpenVPN runtime directory required}"
-stage=$(mktemp -d .mldsa65.XXXXXX)
+suffix=$(openssl rand -hex 16)
+stage=.mldsa65.$suffix
+mkdir "$stage"
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
