@@ -1,6 +1,7 @@
 #!/bin/sh
 
-wget_options="-q -t 2 -T 30 --no-check-certificate"
+# CVE-2026-13385 mitigation: verify HTTPS and reject redirects.
+wget_options="-q -t 2 -T 30 --check-certificate --ca-certificate=/etc/ssl/certs/ca-certificates.crt --max-redirect=0"
 
 dl_path_SQ="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ"
 dl_path_SQ_beta="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/app"
@@ -59,28 +60,28 @@ echo "---- To download control file, Start ----" > /tmp/webs_upgrade.log
 dlinfo=0
 if [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 	echo "---- update SQ beta_user ${dl_path_SQ_beta}${forsq}/wlan_update_beta${forsq}.zip ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ_beta}${forsq}/wlan_update_beta${forsq}.zip -O /tmp/wlan_update.txt
+	wget $wget_options "${dl_path_SQ_beta}${forsq}/wlan_update_beta${forsq}.zip" -O /tmp/wlan_update.txt
 elif [ "$forsq" == "1" ]; then
 	if [ "$model_31" == "1" ]; then
 		echo "---- update SQ for model_31 ${dl_path_SQ}/wlan_update_31.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ}/wlan_update_31.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_SQ}/wlan_update_31.zip" -O /tmp/wlan_update.txt
 	elif [ "$model_30" == "1" ]; then
 		echo "---- update SQ for model_30 ${dl_path_SQ}/wlan_update_30.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ}/wlan_update_30.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_SQ}/wlan_update_30.zip" -O /tmp/wlan_update.txt
 	else
 		echo "---- update SQ for general ${dl_path_SQ}/wlan_update_v2.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ}/wlan_update_v2.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_SQ}/wlan_update_v2.zip" -O /tmp/wlan_update.txt
 	fi
 else
 	if [ "$model_31" == "1" ]; then
 		echo "---- update dl_path_info for model_31 ${dl_path_info}/wlan_update_31.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_info}/wlan_update_31.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_info}/wlan_update_31.zip" -O /tmp/wlan_update.txt
 	elif [ "$model_30" == "1" ]; then
 		echo "---- update dl_path_info for model_30  ${dl_path_info}/wlan_update_30.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_info}/wlan_update_30.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_info}/wlan_update_30.zip" -O /tmp/wlan_update.txt
 	else
 		echo "---- update dl_path_info for general ${dl_path_info}/wlan_update_v2.zip ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_info}/wlan_update_v2.zip -O /tmp/wlan_update.txt
+		wget $wget_options "${dl_path_info}/wlan_update_v2.zip" -O /tmp/wlan_update.txt
 	fi
 fi	
 dlinfo=$?
@@ -283,34 +284,34 @@ dlinfo2=""
 dlinfo3=""
 if [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 	echo "---- download SQ beta_user release note ${dl_path_SQ_beta}${forsq}/$releasenote_file0 ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ_beta}${forsq}/$releasenote_file0 -O $releasenote_path0
+	wget $wget_options "${dl_path_SQ_beta}${forsq}/$releasenote_file0" -O "$releasenote_path0"
 	dlinfo2=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${dlinfo2} ----" >> /tmp/webs_upgrade.log
 	if [ "$dlinfo2" != "0" ]; then
 		echo "---- download SQ beta_user release note ${dl_path_SQ_beta}${forsq}/$releasenote_file0_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ_beta}${forsq}/$releasenote_file0_US -O $releasenote_path0
+		wget $wget_options "${dl_path_SQ_beta}${forsq}/$releasenote_file0_US" -O "$releasenote_path0"
 		dlinfo3=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${dlinfo3} ----" >> /tmp/webs_upgrade.log
 	fi
 elif [ "$forsq" == "1" ]; then
 	echo "---- download SQ release note ${dl_path_SQ}/$releasenote_file0 ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ}/$releasenote_file0 -O $releasenote_path0
+	wget $wget_options "${dl_path_SQ}/$releasenote_file0" -O "$releasenote_path0"
 	dlinfo2=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${dlinfo2} ----" >> /tmp/webs_upgrade.log
 	if [ "$dlinfo2" != "0" ]; then
 		echo "---- download SQ release note ${dl_path_SQ}/$releasenote_file0_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ}/$releasenote_file0_US -O $releasenote_path0
+		wget $wget_options "${dl_path_SQ}/$releasenote_file0_US" -O "$releasenote_path0"
 		dlinfo3=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${dlinfo3} ----" >> /tmp/webs_upgrade.log
 	fi
 else
 	echo "---- download real release note ${dl_path_file}/$releasenote_file0 ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_file}/$releasenote_file0 -O $releasenote_path0
+	wget $wget_options "${dl_path_file}/$releasenote_file0" -O "$releasenote_path0"
 	dlinfo2=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${dlinfo2} ----" >> /tmp/webs_upgrade.log
 	if [ "$dlinfo2" != "0" ]; then
 		echo "---- download real release note ${dl_path_file}/$releasenote_file0_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_file}/$releasenote_file0_US -O $releasenote_path0
+		wget $wget_options "${dl_path_file}/$releasenote_file0_US" -O "$releasenote_path0"
 		dlinfo3=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${dlinfo3} ----" >> /tmp/webs_upgrade.log
 	fi

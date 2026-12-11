@@ -300,8 +300,12 @@ int ovpn_write_server_config(ovpn_sconf_t *sconf, int unit) {
 	if (sconf->auth_mode == OVPN_AUTH_TLS) {
 		fprintf(fp_client, "client\n");
 		snprintf(buffer, sizeof(buffer), "vpn_server%d_pq_required", unit);
+		/* Work around OpenVPN Connect 3.7.3 for Android rejecting an explicit
+		 * tls-groups X25519MLKEM768 (SSL_CTX_set1_groups failed). Let clients
+		 * offer their default groups and enforce the hybrid group on the server.
+		 */
 		if (nvram_match(buffer, "1"))
-			fprintf(fp_client, "tls-version-min 1.3\ntls-groups X25519MLKEM768\n");
+			fprintf(fp_client, "tls-version-min 1.3\n");
 		if (sconf->if_type == OVPN_IF_TUN) {
 			fprintf(fp, "topology subnet\n");
 			fprintf(fp, "server %s %s\n", sconf->network, sconf->netmask);

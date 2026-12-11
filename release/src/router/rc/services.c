@@ -16093,7 +16093,11 @@ check_ddr_done:
 	}
 #endif
 #endif
-	else if(!strncmp(script, "webs_", 5) || !strncmp(script, "gobi_", 5))
+	else if(
+#ifndef RTAC86U
+		!strncmp(script, "webs_", 5) ||
+#endif
+		!strncmp(script, "gobi_", 5))
 	{
 		if(action & RC_SERVICE_START) {
 #ifdef RTCONFIG_UIDEBUG // Left for UI debug
@@ -17960,12 +17964,14 @@ start_write_smb_conf();
 		if(action&RC_SERVICE_STOP) stop_cfgsync();
 		if(action&RC_SERVICE_START) start_cfgsync();
 	}
+#ifndef RTAC86U
 	else if (strcmp(script, "release_note")==0)
 	{
 		snprintf(nvtmp, sizeof(nvtmp), "webs_note.sh");
 		cmd[0] = nvtmp;
 		start_script(count, cmd);
 	}
+#endif
 #endif
 
 #ifdef RTCONFIG_AMAS
@@ -18285,7 +18291,7 @@ start_write_smb_conf();
 	}
 #endif
 #endif
-#ifdef RTCONFIG_CFGSYNC
+#if defined(RTCONFIG_CFGSYNC) && !defined(RTAC86U)
 	else if (strcmp(script, "firmware_webs_update") == 0)
 	{
 		FWUPDATE_DBG("rc triger firmware_webs_update");
@@ -19832,7 +19838,8 @@ int check_rsa_signature(char *fname, char *fsign, char *fpkey)
 		dataFileFP = NULL;
 	}
 
-	if (!EVP_VerifyFinal(ctx, sig, siglen, pkey)) {
+	/* CVE-2026-13385 mitigation: only a verified signature permits installation. */
+	if (EVP_VerifyFinal(ctx, sig, siglen, pkey) != 1) {
 		_dprintf("EVP_VerifyFinal: failed.\n");
 		goto exit;
 	}

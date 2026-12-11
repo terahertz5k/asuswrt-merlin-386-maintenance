@@ -1,6 +1,7 @@
 #!/bin/sh
 
-wget_options="-q -t 2 -T 30 --no-check-certificate"
+# CVE-2026-13385 mitigation: verify HTTPS and reject redirects.
+wget_options="-q -t 2 -T 30 --check-certificate --ca-certificate=/etc/ssl/certs/ca-certificates.crt --max-redirect=0"
 
 dl_path_SQ="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ"
 dl_path_SQ_beta="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/app"
@@ -34,34 +35,34 @@ wget_release=""
 wget_release2=""
 if [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 	echo "---- download SQ beta_user release note ${dl_path_SQ_beta}${forsq}/$releasenote_file ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ_beta}${forsq}/$releasenote_file -O $releasenote_path
+	wget $wget_options "${dl_path_SQ_beta}${forsq}/$releasenote_file" -O "$releasenote_path"
 	wget_release=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${wget_release} ----" >> /tmp/webs_upgrade.log
 	if [ "$wget_release" != "0" ]; then
 		echo "---- download SQ beta_user release note ${dl_path_SQ_beta}${forsq}/$releasenote_file_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ_beta}${forsq}/$releasenote_file_US -O $releasenote_path
+		wget $wget_options "${dl_path_SQ_beta}${forsq}/$releasenote_file_US" -O "$releasenote_path"
 		wget_release2=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${wget_release2} ----" >> /tmp/webs_upgrade.log
 	fi
 elif [ "$forsq" == "1" ]; then
 	echo "---- download SQ release note ${dl_path_SQ}/$releasenote_file ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ}/$releasenote_file -O $releasenote_path
+	wget $wget_options "${dl_path_SQ}/$releasenote_file" -O "$releasenote_path"
 	wget_release=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${wget_release} ----" >> /tmp/webs_upgrade.log
 	if [ "$wget_release" != "0" ]; then
 		echo "---- download SQ release note ${dl_path_SQ}/$releasenote_file_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ}/$releasenote_file_US -O $releasenote_path
+		wget $wget_options "${dl_path_SQ}/$releasenote_file_US" -O "$releasenote_path"
 		wget_release2=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${wget_release2} ----" >> /tmp/webs_upgrade.log
 	fi
 else
 	echo "---- download real release note ${dl_path_file} for $1 ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_file}/$releasenote_file -O $releasenote_path
+	wget $wget_options "${dl_path_file}/$releasenote_file" -O "$releasenote_path"
 	wget_release=$?
 	echo "---- [LiveUpdate] wget pLang release note, exit code: ${wget_release} ----" >> /tmp/webs_upgrade.log
 	if [ "$wget_release" != "0" ]; then
 		echo "---- download real release note ${dl_path_file}/$releasenote_file_US ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_file}/$releasenote_file_US -O $releasenote_path
+		wget $wget_options "${dl_path_file}/$releasenote_file_US" -O "$releasenote_path"
 		wget_release2=$?
 		echo "---- [LiveUpdate] wget US release note, exit code: ${wget_release2} ----" >> /tmp/webs_upgrade.log
 	fi

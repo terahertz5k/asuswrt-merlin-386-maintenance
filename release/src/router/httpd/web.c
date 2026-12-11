@@ -13146,6 +13146,10 @@ wps_finish:
 #ifdef RTCONFIG_CFGSYNC
         else if (!strcmp(action_mode, "firmware_upgrade") ||
 		!strcmp(action_mode, "firmware_check")) {
+#ifdef RTAC86U
+		/* CVE-2026-13385 mitigation: disable online firmware updates on this EOL model. */
+		websWrite(wp, "ASUS has ended firmware support for this router. Use manual firmware upload.");
+#else
 		char event_msg[64] = {0};
 
 		if (!strcmp(action_mode, "firmware_check")){
@@ -13161,6 +13165,7 @@ wps_finish:
 
 		if (strlen(event_msg))
 			send_cfgmnt_event(event_msg);
+#endif
 	}
 	else if (!strcmp(action_mode, "remove_slave") ||
 		!strcmp(action_mode, "reset_default")

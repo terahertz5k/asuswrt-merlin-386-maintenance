@@ -123,6 +123,7 @@ if(cfg_sync_support){
 }
 download_url_redir = "https://fwupdate.asuswrt-merlin.net/" + based_modelid;
 download_url = "https://www.asuswrt-merlin.net/download";
+var firmwareUpdaterDisabled = based_modelid == "RT-AC86U";
 
 if(pipefw_support || urlfw_support){
 	var hndwr_status = '<% nvram_get("hndwr"); %>';
@@ -225,6 +226,10 @@ function initial(){
 	showDST();
 	load_time_hour();
 	load_time_min();
+	if(firmwareUpdaterDisabled){
+		$("#firmware_eol_notice").show();
+		$("#fw_note3, #secur_stab_setting").remove();
+	}
 	
 //	document.getElementById("asus_link").href = Downloadlink;	//#FW_n2#
 //	document.getElementById("asus_link2").href = helplink;	//#FW_desc0#
@@ -232,7 +237,7 @@ function initial(){
 
 	$("#FWString").html(FWString);
 
-	if(afwupg_support && webs_update_enable_orig == 1){
+	if(!firmwareUpdaterDisabled && afwupg_support && webs_update_enable_orig == 1){
 		$("#FWString").addClass("current_fw_release_note");
 		$("#FWString").click({"model_name": "<#Web_Title2#>", "fwver": FWString}, show_current_release_note);
 	}
@@ -282,7 +287,7 @@ function initial(){
 		html += "</td>";
 		html += "</tr>";
 		$("#fw_version_tr").before(html);
-		if(afwupg_support && webs_update_enable_orig == 1){
+		if(!firmwareUpdaterDisabled && afwupg_support && webs_update_enable_orig == 1){
 			$("#amas_" + mac_id + "").children().find(".checkFWCurrent").addClass("aimesh_fw_release_note");
 			$("#amas_" + mac_id + "").children().find(".checkFWCurrent").click({"model_name": "<#Web_Title2#>", "fwver": FWString}, show_current_release_note);
 		}
@@ -342,7 +347,7 @@ function initial(){
 				html += "</tr>";
 				$("#fw_version_tr").before(html);
 
-				if(afwupg_support && online == 1 && webs_update_enable_orig == 1){
+				if(!firmwareUpdaterDisabled && afwupg_support && online == 1 && webs_update_enable_orig == 1){
 					$("#amas_" + mac_id + "").children().find(".checkFWCurrent").addClass("aimesh_fw_release_note");
 					$("#amas_" + mac_id + "").children().find(".checkFWCurrent").click({"model_name": ui_model_name, "fwver": fwver}, show_current_release_note);
 				}
@@ -382,22 +387,20 @@ function initial(){
 			document.getElementById("sig_update_date").innerHTML = "&nbsp;&nbsp;"+transferTimeFormat(dpi_engine_status.sig_update_t*1000);
 	}
 
-	if(cfg_sync_support){
+	if(!firmwareUpdaterDisabled && cfg_sync_support){
 		if( (cfg_check == "7" && (cfg_upgrade == "1" || cfg_upgrade == "6" || cfg_upgrade == "8")) ||
 			(cfg_check == "0" && cfg_upgrade == "10") ){
 			startDownloading();
 		}
 	}
-	else{
-		if(webs_state_upgrade != "" && webs_state_upgrade != "1"){   //Show firmware is still downloading or fw upgrade loading bar if doing webs_upgrade.sh 
-			startDownloading();
-		}
+	else if(!firmwareUpdaterDisabled && webs_state_upgrade != "" && webs_state_upgrade != "1"){
+		startDownloading();
 	}
 
 	if(isSupport("is_ax5400_i1"))
 		$("table").remove("#secur_stab_setting");
 
-	if(no_update_support){	//no live update
+	if(firmwareUpdaterDisabled || no_update_support){	//no live update
 		$("table").remove("#auto_upgrade_setting");
 		document.getElementById("update_div").style.display = "none";
 		document.getElementById("fw_tr").style.display = "none";
@@ -1251,7 +1254,7 @@ function update_AiMesh_fw() {
 							$("#amas_" + mac_id + "").children("#current_version").html("<#ADSL_FW_item1#> : <span class='checkFWCurrent'>" + fwver + "</span>");
 						}
 
-						if(afwupg_support && online == 1 && webs_update_enable_orig == 1){
+						if(!firmwareUpdaterDisabled && afwupg_support && online == 1 && webs_update_enable_orig == 1){
 							$("#amas_" + mac_id + "").children().find(".checkFWCurrent").addClass("aimesh_fw_release_note");
 							$("#amas_" + mac_id + "").children().find(".checkFWCurrent").click({"model_name": model_name, "fwver": fwver}, show_current_release_note);
 						}
@@ -1377,6 +1380,7 @@ function toggle_fw_check(state) {
 		  <div>&nbsp;</div>
 		  <div class="formfonttitle"><#menu5_6#> - <#menu5_6_3#></div>
 		  <div style="margin:10px 0 10px 5px;" class="splitLine"></div>
+		  <div id="firmware_eol_notice" class="formfontdesc" style="display:none;">ASUS has ended firmware support for this router. Online firmware checks and downloads are disabled. Use manual firmware upload to install an update.</div>
 		  <div class="formfontdesc"><strong><#FW_note#></strong>
 				<ol>
 					<li><#FW_n0#></li>

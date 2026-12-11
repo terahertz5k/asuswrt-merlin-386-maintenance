@@ -335,8 +335,9 @@ static inline int ip6_frag_mem(struct net *net)
 }
 #endif
 
-#define IPV6_FRAG_HIGH_THRESH	(4 * 1024*1024)	/* 4194304 */
-#define IPV6_FRAG_LOW_THRESH	(3 * 1024*1024)	/* 3145728 */
+/* CVE-2018-5391: limit both IPv6 reassembly and conntrack fragment queues. */
+#define IPV6_FRAG_HIGH_THRESH	(256 * 1024)
+#define IPV6_FRAG_LOW_THRESH	(192 * 1024)
 #define IPV6_FRAG_TIMEOUT	(60 * HZ)	/* 60 seconds */
 
 int __ipv6_addr_type(const struct in6_addr *addr);

@@ -2,7 +2,8 @@
 
 IS_BCMHND=`nvram get rc_support|grep -i bcmhnd`
 
-wget_options="-q -t 2 -T 30 --no-check-certificate"
+# CVE-2026-13385 mitigation: verify HTTPS and reject redirects.
+wget_options="-q -t 2 -T 30 --check-certificate --ca-certificate=/etc/ssl/certs/ca-certificates.crt --max-redirect=0"
 
 dl_path_SQ="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ"
 dl_path_SQ_beta="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/app"
@@ -49,7 +50,19 @@ else
 
 touch /tmp/update_url
 update_url=`cat /tmp/update_url`
-#update_url="http://192.168.123.198"
+urlpath=`nvram get webs_state_url`
+for base_url in "$update_url" "$urlpath"; do
+	case "$base_url" in
+		""|https://*) ;;
+		*)
+			logger -t AUTO_UPGRADE "Online firmware updates require HTTPS"
+			nvram set webs_state_error=1
+			nvram set webs_state_upgrade=1
+			nvram set auto_upgrade=0
+			exit 1
+			;;
+	esac
+done
 
 # current firmware information
 productid=`nvram get productid`
@@ -91,7 +104,6 @@ if [ -z "$forsq" ]; then
 	forsq=0
 fi
 
-urlpath=`nvram get webs_state_url`
 if [ -z "$IS_BCMHND" ]; then
 	echo "---- ! IS_BCMHND ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "! IS_BCMHND"
@@ -107,14 +119,14 @@ wget_result2=0
 if [ "$update_url" != "" ]; then
 	echo "---- wget fw nvram webs_state_url ${update_url}/$firmware_file ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw nvram webs_state_url $firmware_file"
-	wget -t 2 -T 30 --no-check-certificate --output-file=/tmp/fwget_log ${update_url}/$firmware_file -O $firmware_path
+	wget $wget_options --output-file=/tmp/fwget_log "${update_url}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	echo "---- wget fw nvram webs_state_url, exit code: ${wget_result} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result}"
 
 	echo "---- wget rsa nvram webs_state_url ${update_url}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget rsa nvram webs_state_url $firmware_rsasign"
-	wget $wget_options ${update_url}/$firmware_rsasign -O $rsa_path
+	wget $wget_options "${update_url}/$firmware_rsasign" -O "$rsa_path"
 	wget_result2=$?
 	echo "---- wget rsa nvram webs_state_url, exit code: ${wget_result2} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result2}"
@@ -122,14 +134,14 @@ if [ "$update_url" != "" ]; then
 elif [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 	echo "---- wget fw sq beta_user ${dl_path_SQ_beta}${forsq}/$firmware_file ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw sq beta_user ${forsq}/$firmware_file"
-	wget -t 2 -T 30 --no-check-certificate --output-file=/tmp/fwget_log ${dl_path_SQ_beta}${forsq}/$firmware_file -O $firmware_path
+	wget $wget_options --output-file=/tmp/fwget_log "${dl_path_SQ_beta}${forsq}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	echo "---- [LiveUpdate] wget fw, exit code: ${wget_result} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result}"
 
 	echo "---- wget fw sq beta_user ${dl_path_SQ_beta}${forsq}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw sq beta_user ${forsq}/$firmware_rsasign"
-	wget $wget_options ${dl_path_SQ_beta}${forsq}/$firmware_rsasign -O $rsa_path
+	wget $wget_options "${dl_path_SQ_beta}${forsq}/$firmware_rsasign" -O "$rsa_path"
 	wget_result2=$?
 	echo "---- [LiveUpdate] wget rsa, exit code: ${wget_result2} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result2}"
@@ -137,14 +149,14 @@ elif [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 elif [ "$forsq" == "1" ]; then
 	echo "---- wget fw sq ${dl_path_SQ}/$firmware_file ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw sq $firmware_file"
-	wget -t 2 -T 30 --no-check-certificate --output-file=/tmp/fwget_log ${dl_path_SQ}/$firmware_file -O $firmware_path
+	wget $wget_options --output-file=/tmp/fwget_log "${dl_path_SQ}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	echo "---- [LiveUpdate] wget fw, exit code: ${wget_result} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result}"
 
 	echo "---- wget fw sq ${dl_path_SQ}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw sq $firmware_rsasign"
-	wget $wget_options ${dl_path_SQ}/$firmware_rsasign -O $rsa_path
+	wget $wget_options "${dl_path_SQ}/$firmware_rsasign" -O "$rsa_path"
 	wget_result2=$?
 	echo "---- [LiveUpdate] wget rsa, exit code: ${wget_result2} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result2}"
@@ -152,14 +164,14 @@ elif [ "$forsq" == "1" ]; then
 elif [ "$urlpath" == "" ]; then
 	echo "---- wget fw Real ${dl_path_file}/$firmware_file ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw Real $firmware_file"
-	wget -t 2 -T 30 --no-check-certificate --output-file=/tmp/fwget_log ${dl_path_file}/$firmware_file -O $firmware_path
+	wget $wget_options --output-file=/tmp/fwget_log "${dl_path_file}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	echo "---- [LiveUpdate] wget fw, exit code: ${wget_result} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result}"
 
 	echo "---- wget fw Real ${dl_path_file}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw Real $firmware_rsasign"
-	wget $wget_options ${dl_path_file}/$firmware_rsasign -O $rsa_path
+	wget $wget_options "${dl_path_file}/$firmware_rsasign" -O "$rsa_path"
 	wget_result2=$?
 	echo "---- [LiveUpdate] wget rsa, exit code: ${wget_result2} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result2}"
@@ -167,14 +179,14 @@ elif [ "$urlpath" == "" ]; then
 else
 	echo "---- wget fw URL ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget fw URL"
-	wget -t 2 -T 30 --no-check-certificate --output-file=/tmp/fwget_log $urlpath/$firmware_file -O $firmware_path
+	wget $wget_options --output-file=/tmp/fwget_log "$urlpath/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	echo "---- [LiveUpdate] wget fw, exit code: ${wget_result} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result}"
 
 	echo "---- [LiveUpdate] wget rsa URL ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "wget rsa URL"
-	wget $wget_options $urlpath/$firmware_rsasign -O $rsa_path
+	wget $wget_options "$urlpath/$firmware_rsasign" -O "$rsa_path"
 	wget_result2=$?
 	echo "---- [LiveUpdate] wget rsa, exit code: ${wget_result2} ----" >> /tmp/webs_upgrade.log
 	logger -t AUTO_UPGRADE "exit code: ${wget_result2}"

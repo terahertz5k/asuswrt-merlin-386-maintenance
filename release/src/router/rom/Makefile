@@ -269,6 +269,12 @@ endif
 endif	#autoliveupdate_zip
 endif	#merlinupdate
 
+ifeq ($(BUILD_NAME),RT-AC86U)
+	# CVE-2026-13385 mitigation: ASUS ended firmware support for this model.
+	# Keep manual uploads available and omit the online firmware download entry points.
+	rm -f $(addprefix $(INSTALLDIR)/usr/sbin/,webs_update.sh webs_upgrade.sh webs_download.sh webs_note.sh)
+endif
+
 	# remove comments, compress whitespace
 	sed 's/#.*//g;s/[ \t]\+/ /g;s/^[ \t]*//;s/[ \t]*$$//;/^$$/d' < rom/etc/services > $(INSTALLDIR)/rom/etc/services
 	sed 's/#.*//g;s/[ \t]\+/ /g;s/^[ \t]*//;s/[ \t]*$$//;/^$$/d' < rom/etc/protocols > $(INSTALLDIR)/rom/etc/protocols

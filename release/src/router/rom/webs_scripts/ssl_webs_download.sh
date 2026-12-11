@@ -4,7 +4,8 @@ IS_BCMHND=`nvram get rc_support|grep -i bcmhnd`
 
 wget_timeout=`nvram get apps_wget_timeout`
 #wget_options="-nv -t 2 -T $wget_timeout --dns-timeout=120"
-wget_options="-q -t 2 -T $wget_timeout"
+# CVE-2026-13385 mitigation: verify HTTPS and reject redirects.
+wget_options="-q -t 2 -T $wget_timeout --check-certificate --ca-certificate=/etc/ssl/certs/ca-certificates.crt --max-redirect=0"
 
 dl_path_MR="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/MR"
 dl_path_SQ="https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ"
@@ -20,7 +21,18 @@ rsa_enabled=`nvram show | grep rc_support | grep HTTPS`
 
 touch /tmp/update_url
 update_url=`cat /tmp/update_url`
-#update_url="http://192.168.123.198"
+urlpath=`nvram get webs_state_url`
+for base_url in "$update_url" "$urlpath"; do
+	case "$base_url" in
+		""|https://*) ;;
+		*)
+			logger -t AUTO_UPGRADE "Online firmware updates require HTTPS"
+			nvram set webs_state_error=1
+			nvram set webs_state_upgrade=1
+			exit 1
+			;;
+	esac
+done
 
 # current firmware information
 firmware_path=`nvram get firmware_path`
@@ -60,7 +72,6 @@ fi
 # get firmware zip file
 formr=`nvram get MRFLAG`
 forsq=`nvram get apps_sq`
-urlpath=`nvram get webs_state_url`
 wget_result=""
 wget_rsa=""
 if [ -z "$IS_BCMHND" ]; then
@@ -69,55 +80,55 @@ fi
 nvram set cfg_fwstatus=6
 if [ "$update_url" != "" ]; then
 	echo "---- wget fw/rsa nvram webs_state_url ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${update_url}/$firmware_file -O $firmware_path
+	wget $wget_options "${update_url}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
-		wget $wget_options ${update_url}/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "${update_url}/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 elif [ "$formr" == "1" ]; then
 	echo "---- wget fw MR1 ${dl_path_MR}1/$firmware_file ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_MR}1/$firmware_file -O $firmware_path
+	wget $wget_options "${dl_path_MR}1/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
 		echo "---- wget rsa MR1 ${dl_path_MR}1/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_MR}1/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "${dl_path_MR}1/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 elif [ "$forsq" -ge 2 ] && [ "$forsq" -le 9 ]; then
 	echo "---- wget fw sq beta_user ${dl_path_SQ_beta}${forsq}/$firmware_file ----" >> /tmp/webs_upgrade.log
 	touch /jffs/KEEP_UPGRADE_DEBUG.log
-	wget $wget_options ${dl_path_SQ_beta}${forsq}/$firmware_file -O $firmware_path
+	wget $wget_options "${dl_path_SQ_beta}${forsq}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
 		echo "---- wget rsa sq beta_user ${dl_path_SQ_beta}${forsq}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
-		wget $wget_options ${dl_path_SQ_beta}${forsq}/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "${dl_path_SQ_beta}${forsq}/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 elif [ "$forsq" == "1" ]; then
 	echo "---- wget fw sq ${dl_path_SQ}/$firmware_file ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_SQ}/$firmware_file -O $firmware_path
+	wget $wget_options "${dl_path_SQ}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
 		echo "---- wget rsa sq ${dl_path_SQ}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
-		wget $wget_options https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "https://dlcdnets.asus.com/pub/ASUS/LiveUpdate/Release/Wireless_SQ/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 elif [ "$urlpath" == "" ]; then
 	echo "---- wget fw Real ${dl_path_file}/$firmware_file ----" >> /tmp/webs_upgrade.log
-	wget $wget_options ${dl_path_file}/$firmware_file -O $firmware_path
+	wget $wget_options "${dl_path_file}/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
 		echo "---- wget rsa Real ${dl_path_file}/$firmware_rsasign ----" >> /tmp/webs_upgrade.log
-		wget $wget_options https://dlcdnets.asus.com/pub/ASUS/wireless/ASUSWRT/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "https://dlcdnets.asus.com/pub/ASUS/wireless/ASUSWRT/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 else
 	echo "---- wget fw/rsa URL ----" >> /tmp/webs_upgrade.log
-	wget $wget_options $urlpath/$firmware_file -O $firmware_path
+	wget $wget_options "$urlpath/$firmware_file" -O "$firmware_path"
 	wget_result=$?
 	if [ "$rsa_enabled" != "" ]; then
-		wget $wget_options $urlpath/$firmware_rsasign -O /tmp/rsasign.bin
+		wget $wget_options "$urlpath/$firmware_rsasign" -O /tmp/rsasign.bin
 		wget_rsa=$?
 	fi
 fi	
