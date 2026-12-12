@@ -1,6 +1,35 @@
 Asuswrt-Merlin Changelog
 ========================
 
+386.15 (11-Dec-2026)
+  - NOTE: First unofficial maintenance prerelease for the RT-AC86U,
+          based on Asuswrt-Merlin 386.14_2.
+  - NEW: OpenVPN client and server controls for hybrid post-quantum
+         key exchange. Required mode uses TLS 1.3 and X25519MLKEM768.
+  - NEW: Optional ML-DSA-65 certificate generation for OpenVPN.
+         Existing RSA and ECDSA profiles remain supported.
+  - FIXED: OpenVPN profile export for Android OpenVPN Connect 3.7.3.
+           Required-mode profiles declare TLS 1.3 and use the client's
+           default group list. The server enforces X25519MLKEM768.
+  - REMOVED: Legacy OpenVPN static-key tunnels.
+  - UPDATED: OpenVPN to 2.7.10, dnsmasq to 2.93 with additional
+             security fixes, strongSwan to 6.2.0, Dropbear to
+             2026.94, curl to 8.24.0, and zlib to 1.4.
+  - UPDATED: OpenVPN, curl, and the admin web server use OpenSSL
+             3.5.10. OpenSSL 1.1.1w remains available for prebuilt
+             ASUS components that require its ABI.
+  - CHANGED: Disabled ASUS online firmware updates on the RT-AC86U
+             to mitigate CVE-2026-13385. Manual uploads remain
+             available. Hardened HTTPS and signature verification
+             in the updater code.
+  - FIXED: Backported Linux 4.1 fixes for CVE-2026-139281 (IPv6
+           extension-header parsing), CVE-2016-10229 (UDP checksum
+           handling), CVE-2017-18017 (TCPMSS bounds), and
+           CVE-2026-74597 (IPv6 tunnel packet metadata).
+  - MITIGATED: CVE-2018-5391 (FragmentSmack) by capping IPv4, IPv6,
+               and IPv6 conntrack fragment queues.
+
+
 386.14_2 (17-Nov-2024)
   - UPDATED: OpenVPN to 2.6.12.
   - CHANGED: Enabled Netfilter queue support for SDK6/SDK7
